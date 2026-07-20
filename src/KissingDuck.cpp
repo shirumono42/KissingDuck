@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 
 KissingDuck::KissingDuck(const InstanceInfo& info)
@@ -78,7 +79,8 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
     graphics->AttachControl(new ITextControl(IRECT(30, 142, 300, 165), "GAIN ENVELOPE", sectionText));
     graphics->AttachControl(new kissingduck::ui::EnvelopeControl(
       IRECT(30, 166, 685, 526),
-      [this](const auto* points, std::size_t count) { SetEnvelopePointsFromUI(points, count); }));
+      [this](const auto* points, std::size_t count) { SetEnvelopePointsFromUI(points, count); }),
+      kEnvelopeControlTag);
 
     graphics->AttachControl(new ITextControl(IRECT(715, 142, 950, 165), "QUICK / DETECTOR", sectionText));
     graphics->AttachControl(new IVKnobControl(IRECT(710, 170, 820, 280), kAmount, "AMOUNT", style, true));
@@ -98,6 +100,77 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
       IText(12.0f, accentColor, "Roboto-Regular", EAlign::Near)));
   };
 #endif
+}
+
+void KissingDuck::OnUIOpen()
+{
+  updateEnvelopeControlFromState();
+}
+
+bool KissingDuck::SerializeState(IByteChunk& chunk) const
+{
+  constexpr std::uint32_t magic = 0x4B445331; // "KDS1"
+  constexpr std::uint32_t version = 1;
+  const auto count = static_cast<std::uint32_t>(
+    mEnvelopePointCount.load(std::memory_order_acquire));
+  if(count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
+    return false;
+
+  chunk.Put(&magic);
+  chunk.Put(&version);
+  chunk.Put(&count);
+  for(std::uint32_t index = 0; index < count; ++index)
+  {
+    const double position = mEnvelopePositions[index].load(std::memory_order_relaxed);
+    const double gain = mEnvelopeGains[index].load(std::memory_order_relaxed);
+    const double tension = mEnvelopeTensions[index].load(std::memory_order_relaxed);
+    chunk.Put(&position);
+    chunk.Put(&gain);
+    chunk.Put(&tension);
+  }
+  return SerializeParams(chunk);
+}
+
+int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
+{
+  constexpr std::uint32_t expectedMagic = 0x4B445331;
+  constexpr std::uint32_t supportedVersion = 1;
+  std::uint32_t magic = 0;
+  std::uint32_t version = 0;
+  std::uint32_t count = 0;
+
+  startPos = chunk.Get(&magic, startPos);
+  if(startPos < 0)
+    return -1;
+  startPos = chunk.Get(&version, startPos);
+  if(startPos < 0)
+    return -1;
+  startPos = chunk.Get(&count, startPos);
+  if(startPos < 0 || magic != expectedMagic || version > supportedVersion ||
+     count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
+    return -1;
+
+  std::array<kissingduck::dsp::EnvelopePoint, kissingduck::dsp::kMaxEnvelopePoints> points {};
+  for(std::uint32_t index = 0; index < count; ++index)
+  {
+    startPos = chunk.Get(&points[index].position, startPos);
+    if(startPos < 0)
+      return -1;
+    startPos = chunk.Get(&points[index].gain, startPos);
+    if(startPos < 0)
+      return -1;
+    startPos = chunk.Get(&points[index].tension, startPos);
+    if(startPos < 0)
+      return -1;
+  }
+
+  kissingduck::dsp::Envelope validationEnvelope;
+  if(!validationEnvelope.setPoints(points.data(), count))
+    return -1;
+
+  SetEnvelopePointsFromUI(points.data(), count);
+  updateEnvelopeControlFromState();
+  return UnserializeParams(chunk, startPos);
 }
 
 void KissingDuck::OnIdle()
@@ -124,6 +197,32 @@ void KissingDuck::OnIdle()
 
   if(auto* control = graphics->GetControlWithTag(kStatusControlTag))
     control->As<ITextControl>()->SetStr(status);
+#endif
+}
+
+void KissingDuck::updateEnvelopeControlFromState()
+{
+#if IPLUG_EDITOR
+  auto* graphics = GetUI();
+  if(graphics == nullptr)
+    return;
+
+  const std::size_t count = mEnvelopePointCount.load(std::memory_order_acquire);
+  if(count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
+    return;
+
+  std::array<kissingduck::dsp::EnvelopePoint, kissingduck::dsp::kMaxEnvelopePoints> points {};
+  for(std::size_t index = 0; index < count; ++index)
+  {
+    points[index] = {
+      mEnvelopePositions[index].load(std::memory_order_relaxed),
+      mEnvelopeGains[index].load(std::memory_order_relaxed),
+      mEnvelopeTensions[index].load(std::memory_order_relaxed),
+    };
+  }
+
+  if(auto* control = graphics->GetControlWithTag(kEnvelopeControlTag))
+    control->As<kissingduck::ui::EnvelopeControl>()->SetPoints(points.data(), count);
 #endif
 }
 
