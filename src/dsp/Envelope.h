@@ -53,6 +53,7 @@ public:
   void setLengthSeconds(double seconds) noexcept;
   void setAmount(double normalizedAmount) noexcept;
   void trigger() noexcept;
+  void triggerAfterSamples(int delaySamples) noexcept;
   void stop() noexcept;
   double process(const Envelope& envelope) noexcept;
 
@@ -65,6 +66,7 @@ private:
   double mPhaseIncrement = 1.0 / 22050.0;
   double mPhase = 1.0;
   double mAmount = 0.75;
+  int mPendingSamples = 0;
   bool mActive = false;
 };
 }

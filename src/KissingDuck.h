@@ -16,6 +16,7 @@ enum EParams
   kTriggerMode,
   kLength,
   kSmooth,
+  kStartOffset,
   kThreshold,
   kHysteresis,
   kHoldOff,

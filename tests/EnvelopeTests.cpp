@@ -56,6 +56,14 @@ int main()
   expect(!runner.isActive(), "runner stops at envelope end");
   expectNear(runner.process(envelope), 1.0, 1.0e-12, "inactive runner returns unity");
 
+  runner.reset(100.0);
+  runner.setLengthSeconds(1.0);
+  runner.setAmount(1.0);
+  runner.triggerAfterSamples(2);
+  expectNear(runner.process(envelope), 1.0, 1.0e-12, "offset keeps first sample dry");
+  expectNear(runner.process(envelope), 1.0, 1.0e-12, "offset keeps second sample dry");
+  expectNear(runner.process(envelope), 0.0, 1.0e-12, "envelope starts after exact offset");
+
   GainSmoother smoother;
   smoother.reset(1000.0, 0.0, 1.0);
   expectNear(smoother.process(0.0), 0.0, 1.0e-12, "zero smoothing responds immediately");

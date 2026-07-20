@@ -22,6 +22,7 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
   GetParam(kLength)->InitEnum("Length", static_cast<int>(EnvelopeLength::Quarter),
                               {"1/16", "1/8", "1/4", "1/2", "1 bar"});
   GetParam(kSmooth)->InitDouble("Smooth", 3.0, 0.0, 30.0, 0.1, "ms");
+  GetParam(kStartOffset)->InitDouble("Start Offset", 0.0, 0.0, 100.0, 0.1, "ms");
   GetParam(kThreshold)->InitDouble("Threshold", -24.0, -60.0, 0.0, 0.1, "dB");
   GetParam(kHysteresis)->InitDouble("Hysteresis", 6.0, 0.0, 24.0, 0.1, "dB");
   GetParam(kHoldOff)->InitDouble("Hold-off", 80.0, 0.0, 500.0, 1.0, "ms");
@@ -90,9 +91,10 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
     graphics->AttachControl(new ITextControl(IRECT(715, 142, 950, 165), "QUICK / DETECTOR", sectionText));
     graphics->AttachControl(new IVKnobControl(IRECT(710, 170, 820, 280), kAmount, "AMOUNT", style, true));
     graphics->AttachControl(new IVKnobControl(IRECT(835, 170, 945, 280), kSmooth, "SMOOTH", style, true));
-    graphics->AttachControl(new IVKnobControl(IRECT(710, 292, 820, 402), kThreshold, "THRESHOLD", style, true));
-    graphics->AttachControl(new IVKnobControl(IRECT(835, 292, 945, 402), kHysteresis, "HYSTERESIS", style, true));
-    graphics->AttachControl(new IVKnobControl(IRECT(772, 414, 882, 524), kHoldOff, "HOLD-OFF", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(710, 292, 820, 402), kStartOffset, "START OFFSET", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(835, 292, 945, 402), kThreshold, "THRESHOLD", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(710, 414, 820, 524), kHysteresis, "HYSTERESIS", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(835, 414, 945, 524), kHoldOff, "HOLD-OFF", style, true));
 
     const IText helpText(12.0f, mutedColor, "Roboto-Regular", EAlign::Near);
     graphics->AttachControl(new ITextControl(
@@ -115,7 +117,7 @@ void KissingDuck::OnUIOpen()
 bool KissingDuck::SerializeState(IByteChunk& chunk) const
 {
   constexpr std::uint32_t magic = 0x4B445331; // "KDS1"
-  constexpr std::uint32_t version = 1;
+  constexpr std::uint32_t version = 2;
   const auto count = static_cast<std::uint32_t>(
     mEnvelopePointCount.load(std::memory_order_acquire));
   if(count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
@@ -139,7 +141,7 @@ bool KissingDuck::SerializeState(IByteChunk& chunk) const
 int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
 {
   constexpr std::uint32_t expectedMagic = 0x4B445331;
-  constexpr std::uint32_t supportedVersion = 1;
+  constexpr std::uint32_t supportedVersion = 2;
   std::uint32_t magic = 0;
   std::uint32_t version = 0;
   std::uint32_t count = 0;
@@ -156,7 +158,7 @@ int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
   if(startPos < 0)
     return invalidState();
   startPos = chunk.Get(&count, startPos);
-  if(startPos < 0 || magic != expectedMagic || version > supportedVersion ||
+  if(startPos < 0 || magic != expectedMagic || version != supportedVersion ||
      count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
     return invalidState();
 
@@ -363,6 +365,10 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   const double tempo = std::max(1.0, GetTempo());
   const double beats = beatsForLength(GetParam(kLength)->Int());
   const double lengthSeconds = beats * 60.0 / tempo;
+  const double startOffsetSeconds = GetParam(kStartOffset)->Value() * 0.001;
+  const int startOffsetSamples = static_cast<int>(
+    std::lround(startOffsetSeconds * GetSampleRate()));
+  const double startOffsetBeats = startOffsetSeconds * tempo / 60.0;
 
   mRunner.setLengthSeconds(lengthSeconds);
   mRunner.setAmount(amount);
@@ -392,7 +398,8 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
     {
       if(GetTransportIsRunning() && std::isfinite(blockPpq) && blockPpq >= 0.0)
       {
-        const double ppq = blockPpq + (static_cast<double>(sampleIndex) / samplesPerBeat);
+        const double ppq = blockPpq + (static_cast<double>(sampleIndex) / samplesPerBeat)
+                           - startOffsetBeats;
         double phase = std::fmod(ppq, beats) / beats;
         if(phase < 0.0)
           phase += 1.0;
@@ -430,7 +437,7 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       }
 
       if(shouldTrigger)
-        mRunner.trigger();
+        mRunner.triggerAfterSamples(startOffsetSamples);
       triggerEvent = shouldTrigger;
       targetGain = mRunner.process(mEnvelope);
     }
