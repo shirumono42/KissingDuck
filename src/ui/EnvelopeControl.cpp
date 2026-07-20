@@ -14,13 +14,18 @@ const IColor kGridColor {255, 36, 49, 60};
 const IColor kEnvelopeColor {255, 92, 229, 190};
 const IColor kNodeColor {255, 229, 240, 246};
 const IColor kSelectedColor {255, 255, 190, 92};
+const IColor kTriggerScopeColor {130, 255, 190, 92};
+const IColor kOutputScopeColor {105, 92, 229, 190};
+const IColor kTriggerMarkerColor {150, 255, 190, 92};
 constexpr std::size_t kMaximumUiPoints = 16;
 }
 
-EnvelopeControl::EnvelopeControl(const IRECT& bounds, ChangeCallback callback)
+EnvelopeControl::EnvelopeControl(const IRECT& bounds, ChangeCallback callback,
+                                 const kissingduck::visualization::ScopeBuffer* scope)
   : IControl(bounds)
   , mPoints {{0.0, 0.25, 0.0}, {0.18, 0.25, 0.0}, {1.0, 1.0, 0.35}}
   , mCallback(std::move(callback))
+  , mScope(scope)
 {
   mDblAsSingleClick = false;
   SetTooltip("Double-click: add point | Drag: move | Right-click: delete | Shift: free timing");
@@ -40,6 +45,40 @@ void EnvelopeControl::Draw(IGraphics& graphics)
 {
   const auto plot = plotBounds();
   graphics.FillRoundRect(kEditorBackground, mRECT, 10.0f);
+
+  if(mScope != nullptr)
+  {
+    const auto snapshot = mScope->Snapshot();
+    const float centerY = plot.MH();
+    const float amplitude = plot.H() * 0.42f;
+    if(snapshot.validSamples > 1)
+    {
+      for(std::size_t index = 1; index < snapshot.validSamples; ++index)
+      {
+        const float x0 = plot.L + plot.W() * static_cast<float>(index - 1)
+                                  / static_cast<float>(snapshot.validSamples - 1);
+        const float x1 = plot.L + plot.W() * static_cast<float>(index)
+                                  / static_cast<float>(snapshot.validSamples - 1);
+        graphics.DrawLine(kTriggerScopeColor, x0,
+                          centerY - snapshot.trigger[index - 1] * amplitude,
+                          x1, centerY - snapshot.trigger[index] * amplitude, nullptr, 1.0f);
+        graphics.DrawLine(kOutputScopeColor, x0,
+                          centerY - snapshot.output[index - 1] * amplitude,
+                          x1, centerY - snapshot.output[index] * amplitude, nullptr, 1.0f);
+        if(snapshot.triggerEvents[index])
+          graphics.DrawLine(kTriggerMarkerColor, x1, plot.T, x1, plot.B, nullptr, 1.0f);
+      }
+    }
+
+    if(snapshot.thresholdVisible)
+    {
+      const float thresholdOffset = snapshot.threshold * amplitude;
+      graphics.DrawLine(kTriggerMarkerColor, plot.L, centerY - thresholdOffset,
+                        plot.R, centerY - thresholdOffset, nullptr, 0.75f);
+      graphics.DrawLine(kTriggerMarkerColor, plot.L, centerY + thresholdOffset,
+                        plot.R, centerY + thresholdOffset, nullptr, 0.75f);
+    }
+  }
 
   for(int column = 0; column <= 16; ++column)
   {

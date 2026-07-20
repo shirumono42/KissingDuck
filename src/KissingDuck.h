@@ -3,6 +3,7 @@
 #include "IPlug_include_in_plug_hdr.h"
 #include "dsp/Envelope.h"
 #include "dsp/TriggerDetector.h"
+#include "visualization/ScopeBuffer.h"
 
 #include <array>
 #include <atomic>
@@ -72,6 +73,7 @@ private:
   kissingduck::dsp::EnvelopeRunner mRunner;
   kissingduck::dsp::GainSmoother mSmoother;
   kissingduck::dsp::TriggerDetector mAudioTrigger;
+  kissingduck::visualization::ScopeBuffer mScope;
   std::array<int, kMaximumMidiTriggersPerBlock> mMidiTriggerOffsets {};
   int mMidiTriggerCount = 0;
   std::atomic<unsigned int> mDroppedMidiTriggers {0};
@@ -83,4 +85,5 @@ private:
   std::atomic<double> mCurrentGain {1.0};
   bool mDiagnosticsStarted = false;
   bool mLastLoggedSidechainState = false;
+  double mLastVisualizationPhase = 1.0;
 };

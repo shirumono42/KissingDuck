@@ -79,10 +79,12 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
       IRECT(555, 86, 950, 126), kLength,
       {"1/16", "1/8", "1/4", "1/2", "1 BAR"}, "", style));
 
-    graphics->AttachControl(new ITextControl(IRECT(30, 142, 300, 165), "GAIN ENVELOPE", sectionText));
+    graphics->AttachControl(new ITextControl(
+      IRECT(30, 142, 500, 165), "GAIN ENVELOPE  ·  TRIGGER / OUTPUT SCOPE", sectionText));
     graphics->AttachControl(new kissingduck::ui::EnvelopeControl(
       IRECT(30, 166, 685, 526),
-      [this](const auto* points, std::size_t count) { SetEnvelopePointsFromUI(points, count); }),
+      [this](const auto* points, std::size_t count) { SetEnvelopePointsFromUI(points, count); },
+      &mScope),
       kEnvelopeControlTag);
 
     graphics->AttachControl(new ITextControl(IRECT(715, 142, 950, 165), "QUICK / DETECTOR", sectionText));
@@ -231,6 +233,8 @@ void KissingDuck::OnIdle()
 
   if(auto* control = graphics->GetControlWithTag(kStatusControlTag))
     control->As<ITextControl>()->SetStr(status);
+  if(auto* control = graphics->GetControlWithTag(kEnvelopeControlTag))
+    control->SetDirty(false);
 #endif
 }
 
@@ -317,6 +321,7 @@ void KissingDuck::OnReset()
   mRunner.reset(sampleRate);
   mSmoother.reset(sampleRate, GetParam(kSmooth)->Value(), 1.0);
   mAudioTrigger.reset(sampleRate);
+  mScope.Reset(sampleRate);
   mMidiTriggerCount = 0;
 }
 
@@ -365,6 +370,7 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   mAudioTrigger.configure({GetParam(kThreshold)->Value(),
                            GetParam(kHysteresis)->Value(),
                            GetParam(kHoldOff)->Value()});
+  const double thresholdLinear = std::pow(10.0, GetParam(kThreshold)->Value() / 20.0);
 
   const int channels = NOutChansConnected();
   const bool mainRightConnected = IsChannelConnected(ERoute::kInput, 1);
@@ -379,6 +385,8 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   for(int sampleIndex = 0; sampleIndex < nFrames; ++sampleIndex)
   {
     double targetGain = 1.0;
+    double triggerSample = 0.0;
+    bool triggerEvent = false;
 
     if(mode == TriggerMode::Repeat)
     {
@@ -388,6 +396,8 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
         double phase = std::fmod(ppq, beats) / beats;
         if(phase < 0.0)
           phase += 1.0;
+        triggerEvent = phase < mLastVisualizationPhase;
+        mLastVisualizationPhase = phase;
         const double envelopeGain = mEnvelope.evaluate(phase);
         targetGain = 1.0 - (amount * (1.0 - envelopeGain));
       }
@@ -408,23 +418,30 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
       {
         const double left = sidechainLeftConnected ? inputs[2][sampleIndex] : 0.0;
         const double right = sidechainRightConnected ? inputs[3][sampleIndex] : left;
+        triggerSample = std::abs(left) >= std::abs(right) ? left : right;
         shouldTrigger = mAudioTrigger.processSample(left, right);
       }
       else if(mode == TriggerMode::Input)
       {
         const double left = inputs[0][sampleIndex];
         const double right = mainRightConnected ? inputs[1][sampleIndex] : left;
+        triggerSample = std::abs(left) >= std::abs(right) ? left : right;
         shouldTrigger = mAudioTrigger.processSample(left, right);
       }
 
       if(shouldTrigger)
         mRunner.trigger();
+      triggerEvent = shouldTrigger;
       targetGain = mRunner.process(mEnvelope);
     }
 
     const double gain = mSmoother.process(targetGain);
     for(int channel = 0; channel < channels; ++channel)
       outputs[channel][sampleIndex] = inputs[channel][sampleIndex] * gain;
+    const double scopeOutput = channels > 0 ? outputs[0][sampleIndex] : 0.0;
+    const bool audioTriggerMode =
+      mode == TriggerMode::Sidechain || mode == TriggerMode::Input;
+    mScope.Push(triggerSample, scopeOutput, triggerEvent, thresholdLinear, audioTriggerMode);
   }
 
   mMidiTriggerCount = 0;

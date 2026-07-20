@@ -25,6 +25,11 @@ if(BUILD_TESTING)
   add_executable(kissingduck_trigger_tests tests/TriggerDetectorTests.cpp)
   target_link_libraries(kissingduck_trigger_tests PRIVATE kissingduck_dsp)
   add_test(NAME kissingduck.dsp.trigger COMMAND kissingduck_trigger_tests)
+
+  add_executable(kissingduck_scope_tests tests/ScopeBufferTests.cpp)
+  target_include_directories(kissingduck_scope_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_features(kissingduck_scope_tests PRIVATE cxx_std_17)
+  add_test(NAME kissingduck.visualization.scope COMMAND kissingduck_scope_tests)
 endif()
 
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/iPlug2" CACHE PATH "iPlug2 root")
@@ -44,6 +49,7 @@ iplug_add_plugin(${PROJECT_NAME}
     src/diagnostics/UserLog.h
     src/ui/EnvelopeControl.cpp
     src/ui/EnvelopeControl.h
+    src/visualization/ScopeBuffer.h
     resources/font.rc
     resources/resource.h
   FORMATS APP VST3
