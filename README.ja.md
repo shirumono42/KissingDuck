@@ -1,52 +1,115 @@
 # KissingDuck
 
-[English README](README.md)
+[English](README.md)
 
-KissingDuckは、Windows版Cubaseでの使用を最初の対象とする、オープンソースの
-エンベロープ型ダッキングプラグインです。現在は開発中であり、まだ制作環境へ
-導入できる段階ではありません。
+KissingDuckは、描いた音量カーブをRepeat、外部サイドチェイン、MIDI、
+または処理対象自身の音声で再生する、Windows x64向けオープンソースVST3です。
+Cubase 13を最初の検証対象としています。
 
-MVPで実装する機能:
+![KissingDuckの編集画面](docs/screenshots/editor-ui.png)
 
-- 64-bit VST3と、UIを実際に起動確認するためのStandaloneアプリ
-- 外部サイドチェイン、MIDI、Input、DAW同期Repeatトリガー
-- Amount、Length、Smooth、Timingを備えた編集可能なGain Envelope
-- Threshold、Hysteresis、Hold-offと、状態が分かるトリガー表示
-- サイドチェイン信号と処理結果の可視化
-- オーディオスレッドを止めず、利用者にも理解できる診断ログ
+> 現在は0.1.0開発版です。制作プロジェクトへ導入する前にバックアップを取り、
+> 下記の既知の制限を確認してください。
 
-## 現在の状態
+## 実装済み
 
-再現可能なプロジェクト基盤を整備中です。DSP、トリガー、UIなどを機能別
-ブランチで開発し、個別テスト後に統合します。
+- モノ／ステレオのMain入出力と、モノ／ステレオの補助Sidechain入力
+- DAW拍位置へ同期するRepeat、サンプル位置を保持するMIDI Note On
+- Threshold、Hysteresis、Hold-offを備えたSidechain／Input検出
+- ノード追加・移動・削除、1/16 Snap、Tension、Undo／Redo対応のGain Envelope
+- Amount、Length、Smooth、0–100 msのStart Offset
+- トリガー入力、処理後出力、閾値、発火位置のリアルタイム表示
+- バージョン付きのカーブ／パラメータ保存と復元
+- オーディオスレッド外で記録する日英併記の診断ログ
 
-![Standalone基盤画面](docs/screenshots/foundation-ui.png)
+## Cubaseで使う
 
-## 必要環境
+1. Release ZIP内の `KissingDuck.vst3` フォルダーを
+   `%LOCALAPPDATA%\Programs\Common\VST3\` または
+   `C:\Program Files\Common Files\VST3\` へコピーします。
+2. Cubaseを再起動し、処理したいトラックのInsertへKissingDuckを追加します。
+3. プラグインのサイドチェインボタンを有効にします。
+4. キック等の送信元トラックでSendを追加し、KissingDuckのSidechainを選びます。
+5. KissingDuckのTriggerを `SIDECHAIN` に切り替えます。
+6. 波形と発火マーカーを見ながらThreshold、Hysteresis、Hold-offを調整します。
+
+未接続の場合は画面右上に `Sidechain not connected` と表示されます。
+MIDIモードでは、CubaseからプラグインへNote Onをルーティングしてください。
+
+## エンベロープ操作
+
+- 空白をダブルクリック: ノード追加
+- ノードをドラッグ: 移動（通常は1/16へSnap、Shiftで一時解除）
+- マウスホイール: 選択ノードへ入る区間のTension
+- 右クリックまたはDelete／Backspace: 内部ノード削除
+- Ctrl+Z／Ctrl+Y（Ctrl+Shift+Z）: Undo／Redo
+
+Start Offsetはエンベロープ開始を後ろへずらす機能です。先読みではなく、
+プラグインレイテンシーは0 samplesです。負方向のLookaheadは未実装です。
+
+## 診断ログ
+
+`%LOCALAPPDATA%\KissingDuck\Logs\KissingDuck.log`
+
+起動、サイドチェイン接続変更、MIDI待ち行列超過、状態復元エラーを、
+利用者が読める日英メッセージで記録します。音声処理中のファイル書き込みは行いません。
+
+## ソースからビルド
+
+必要環境:
 
 - Windows 11 x64
-- Visual Studio 2022（C++によるデスクトップ開発）
-- CMake 3.14以降
-- submoduleに対応したGit
-
-## 構成とビルド
+- Visual Studio 2022 Community以上（Desktop development with C++）
+- CMake 3.20以上
+- Git
 
 ```powershell
-git submodule update --init --recursive
+git clone --recurse-submodules https://github.com/shirumono42/KissingDuck.git
+cd KissingDuck
 ./scripts/bootstrap.ps1
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target KissingDuck-vst3 KissingDuck-app
+ctest --test-dir build -C Release --output-on-failure
+./scripts/package.ps1
 ```
 
-`bootstrap.ps1`は、スクリプト内に記録したMIT版VST3 SDKの固定revisionを取得します。
-既存SDKディレクトリを自動で上書きすることはありません。
+`bootstrap.ps1`はVST3 SDK `v3.8.0_build_66` の固定commitとMITライセンスを
+検証します。既存の不明なSDKディレクトリは上書きしません。
 
-## ライセンス
+主な出力:
 
-本プロジェクトが独自に作成したソースコードは[MIT License](LICENSE)です。
-依存物にはそれぞれのライセンスが適用されます。詳細は
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)を参照してください。
+- `build/out/KissingDuck.vst3`
+- `build/out/KissingDuck.exe`
+- `build/package/KissingDuck-0.1.0-win64.zip`
 
-VSTはSteinberg Media Technologies GmbHの商標です。本プロジェクトは
-Devious Machinesとは無関係であり、Duck/Duck 2のコード、画像、プリセット、
-製品アセットを使用しません。
+## 検証
+
+- DSP／Trigger／可視化の単体テスト
+- Steinberg VST3 Validator（47 tests、SideChain Arrangementを含む）
+- Debug／ReleaseのVST3とStandaloneビルド
+- Standaloneを実起動したUI操作・画面キャプチャ
+- Cubase 13でのプラグイン読込、Sidechain表示、音声ルーティング
+
+詳細と未実施項目は[検証記録](docs/verification.ja.md)を参照してください。
+
+## 既知の制限
+
+- Windows x64／VST3のみ
+- Lookahead、Trigger Filter／Audition、MIDI Note Range／Velocity Scalingは未実装
+- プリセットブラウザー、マルチバンド、Trace、グループ同期は未実装
+- コード署名とインストーラーは未提供
+- 0.1.xでは状態形式が変更される可能性があります
+
+## ライセンスと独立性
+
+KissingDuck独自コードは[MIT License](LICENSE)です。iPlug2、Roboto、VST3 SDK等には
+各ライセンスが適用されます。[第三者ライセンス一覧](THIRD_PARTY_NOTICES.md)と
+`licenses/`を参照してください。
+
+KissingDuckは独立したクリーン実装で、Devious MachinesおよびDuck/Duck 2とは
+無関係です。同製品のコード、画像、プリセット、マニュアル文章、バイナリは使用しません。
+VSTはSteinberg Media Technologies GmbHの商標です。
+
+名称について一般Web、音響プラグイン、GitHubの同名候補を確認しましたが、
+これは商標クリアランスや法律意見ではありません。商用製品化や商標登録の前には、
+対象国・区分について専門家と公式商標データベースで再確認してください。
