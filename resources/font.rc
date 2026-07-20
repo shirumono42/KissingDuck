@@ -1,0 +1,4 @@
+// Shared Windows resource compiled into both Standalone and VST3 targets.
+#include "../config.h"
+
+ROBOTO_FN TTF "..\\external\\iPlug2\\Examples\\IPlugEffect\\resources\\fonts\\Roboto-Regular.ttf"

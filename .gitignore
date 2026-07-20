@@ -1,0 +1,13 @@
+/build/
+/out/
+/.vs/
+/.vscode/
+CMakeUserPresets.json
+*.user
+*.suo
+*.log
+*.pdb
+*.ilk
+*.vst3
+*.exe
+
