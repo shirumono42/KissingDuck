@@ -21,7 +21,10 @@ license remain clearly separated from project-owned code.
 ## Roboto Regular
 
 - Source in pinned iPlug2 tree: `Examples/IPlugEffect/resources/fonts/Roboto-Regular.ttf`
-- Upstream family: <https://github.com/googlefonts/roboto-2-classic>
+- iPlug2 introduction commit: `e2c5f9a3b91238cc2e25ae0fadfb7ffc8ea99a93` (2018-05-29)
+- Font metadata: `Version 1.100141; 2013`, `Font data copyright Google 2012`
+- SHA-256: `b2efabca5ea4bc56eea829713706b5cd0788b82aca153bd4adde9b1573933b4f`
+- Official archived family source/license: <https://github.com/googlefonts/roboto-2>
 - License: Apache License 2.0
 
 The font is bundled only for stable cross-machine UI rendering. The complete
