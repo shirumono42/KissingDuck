@@ -1,6 +1,21 @@
 cmake_minimum_required(VERSION 3.20)
 project(SideContour VERSION 0.1.0 LANGUAGES C CXX)
 
+include(CTest)
+
+add_library(sidecontour_dsp STATIC
+  src/dsp/Envelope.cpp
+  src/dsp/Envelope.h
+)
+target_include_directories(sidecontour_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_features(sidecontour_dsp PUBLIC cxx_std_17)
+
+if(BUILD_TESTING)
+  add_executable(sidecontour_dsp_tests tests/EnvelopeTests.cpp)
+  target_link_libraries(sidecontour_dsp_tests PRIVATE sidecontour_dsp)
+  add_test(NAME sidecontour.dsp.envelope COMMAND sidecontour_dsp_tests)
+endif()
+
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/iPlug2" CACHE PATH "iPlug2 root")
 
 if(NOT EXISTS "${IPLUG2_DIR}/iPlug2.cmake")
@@ -17,4 +32,5 @@ iplug_add_plugin(${PROJECT_NAME}
     resources/font.rc
     resources/resource.h
   FORMATS APP VST3
+  LINK sidecontour_dsp
 )
