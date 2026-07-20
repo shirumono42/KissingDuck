@@ -2,6 +2,7 @@
 
 #include "IControl.h"
 #include "dsp/Envelope.h"
+#include "visualization/ScopeBuffer.h"
 
 #include <functional>
 #include <vector>
@@ -13,7 +14,8 @@ class EnvelopeControl final : public iplug::igraphics::IControl
 public:
   using ChangeCallback = std::function<void(const kissingduck::dsp::EnvelopePoint*, std::size_t)>;
 
-  EnvelopeControl(const iplug::igraphics::IRECT& bounds, ChangeCallback callback);
+  EnvelopeControl(const iplug::igraphics::IRECT& bounds, ChangeCallback callback,
+                  const kissingduck::visualization::ScopeBuffer* scope);
 
   void SetPoints(const kissingduck::dsp::EnvelopePoint* points, std::size_t count);
   void Draw(iplug::igraphics::IGraphics& graphics) override;
@@ -33,6 +35,7 @@ private:
 
   std::vector<kissingduck::dsp::EnvelopePoint> mPoints;
   ChangeCallback mCallback;
+  const kissingduck::visualization::ScopeBuffer* mScope = nullptr;
   int mSelectedPoint = -1;
 };
 }
