@@ -1,8 +1,8 @@
-# SideContour
+# KissingDuck
 
 日本語版は [README.ja.md](README.ja.md) を参照してください。
 
-SideContour is an open-source, envelope-based ducking plug-in designed first
+KissingDuck is an open-source, envelope-based ducking plug-in designed first
 for Cubase on Windows. The project is under active development and is not yet
 ready for production sessions.
 
@@ -36,7 +36,7 @@ after focused tests.
 git submodule update --init --recursive
 ./scripts/bootstrap.ps1
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target SideContour-vst3 SideContour-app
+cmake --build build --config Release --target KissingDuck-vst3 KissingDuck-app
 ```
 
 `bootstrap.ps1` fetches the exact MIT-licensed VST3 SDK revision documented in

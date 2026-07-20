@@ -1,20 +1,20 @@
 #pragma once
 
-#define PLUG_NAME "SideContour"
-#define PLUG_MFR "SideContourProject"
+#define PLUG_NAME "KissingDuck"
+#define PLUG_MFR "shirumono42"
 #define PLUG_VERSION_HEX 0x00010000
 #define PLUG_VERSION_STR "0.1.0"
-#define PLUG_UNIQUE_ID 'SdCt'
-#define PLUG_MFR_ID 'SCtr'
-#define PLUG_URL_STR "https://github.com/"
+#define PLUG_UNIQUE_ID 'KsDk'
+#define PLUG_MFR_ID 'Sr42'
+#define PLUG_URL_STR "https://github.com/shirumono42/KissingDuck"
 #define PLUG_EMAIL_STR ""
-#define PLUG_COPYRIGHT_STR "Copyright 2026 SideContour contributors"
-#define PLUG_CLASS_NAME SideContour
+#define PLUG_COPYRIGHT_STR "Copyright 2026 shirumono42 and KissingDuck contributors"
+#define PLUG_CLASS_NAME KissingDuck
 
-#define BUNDLE_NAME "SideContour"
-#define BUNDLE_MFR "SideContourProject"
+#define BUNDLE_NAME "KissingDuck"
+#define BUNDLE_MFR "shirumono42"
 #define BUNDLE_DOMAIN "org"
-#define SHARED_RESOURCES_SUBPATH "SideContour"
+#define SHARED_RESOURCES_SUBPATH "KissingDuck"
 
 #define PLUG_CHANNEL_IO "1-1 1.1-1 1.2-1 2-2 2.1-2 2.2-2"
 #define PLUG_LATENCY 0

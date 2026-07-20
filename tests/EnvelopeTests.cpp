@@ -26,7 +26,7 @@ void expectNear(double actual, double expected, double tolerance, const char* me
 
 int main()
 {
-  using namespace sidecontour::dsp;
+  using namespace kissingduck::dsp;
 
   Envelope envelope;
   const std::array<EnvelopePoint, 2> linear {{{0.0, 0.0, 0.0}, {1.0, 1.0, 0.0}}};

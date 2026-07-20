@@ -1,0 +1,300 @@
+#include "KissingDuck.h"
+
+#include "IControls.h"
+#include "IPlug_include_in_plug_src.h"
+#include "ui/EnvelopeControl.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+
+KissingDuck::KissingDuck(const InstanceInfo& info)
+  : Plugin(info, MakeConfig(kNumParams, kNumPresets))
+{
+  GetParam(kAmount)->InitPercentage("Amount", 75.0);
+  GetParam(kTriggerMode)->InitEnum("Trigger", static_cast<int>(TriggerMode::Repeat),
+                                   {"Repeat", "Sidechain", "MIDI", "Input"});
+  GetParam(kLength)->InitEnum("Length", static_cast<int>(EnvelopeLength::Quarter),
+                              {"1/16", "1/8", "1/4", "1/2", "1 bar"});
+  GetParam(kSmooth)->InitDouble("Smooth", 3.0, 0.0, 30.0, 0.1, "ms");
+  GetParam(kThreshold)->InitDouble("Threshold", -24.0, -60.0, 0.0, 0.1, "dB");
+  GetParam(kHysteresis)->InitDouble("Hysteresis", 6.0, 0.0, 24.0, 0.1, "dB");
+  GetParam(kHoldOff)->InitDouble("Hold-off", 80.0, 0.0, 500.0, 1.0, "ms");
+
+  constexpr std::array<kissingduck::dsp::EnvelopePoint, 3> defaultEnvelope {{
+    {0.0, 0.25, 0.0}, {0.18, 0.25, 0.0}, {1.0, 1.0, 0.35}
+  }};
+  SetEnvelopePointsFromUI(defaultEnvelope.data(), defaultEnvelope.size());
+
+#if IPLUG_DSP
+  SetChannelLabel(ERoute::kInput, 0, "Main L");
+  SetChannelLabel(ERoute::kInput, 1, "Main R");
+  SetChannelLabel(ERoute::kInput, 2, "Sidechain L");
+  SetChannelLabel(ERoute::kInput, 3, "Sidechain R");
+#endif
+
+#if IPLUG_EDITOR
+  mMakeGraphicsFunc = [&]() {
+    return MakeGraphics(*this, PLUG_WIDTH, PLUG_HEIGHT, PLUG_FPS,
+                        GetScaleForScreen(PLUG_WIDTH, PLUG_HEIGHT));
+  };
+
+  mLayoutFunc = [&](IGraphics* graphics) {
+    graphics->AttachCornerResizer(EUIResizerMode::Scale, false);
+    graphics->LoadFont("Roboto-Regular", ROBOTO_FN);
+    graphics->AttachPanelBackground(IColor(255, 15, 21, 28));
+
+    const IColor textColor(255, 232, 239, 245);
+    const IColor mutedColor(255, 143, 158, 171);
+    const IColor accentColor(255, 92, 229, 190);
+    const IColor panelColor(255, 24, 32, 41);
+    const IText titleText(30.0f, textColor, "Roboto-Regular", EAlign::Near);
+    const IText sectionText(13.0f, mutedColor, "Roboto-Regular", EAlign::Near);
+    const IText statusText(14.0f, accentColor, "Roboto-Regular", EAlign::Far);
+    const IVStyle style = DEFAULT_STYLE
+      .WithColor(kBG, panelColor)
+      .WithColor(kFG, IColor(255, 57, 73, 87))
+      .WithColor(kPR, accentColor)
+      .WithColor(kFR, IColor(255, 87, 104, 119))
+      .WithColor(kHL, IColor(255, 255, 190, 92))
+      .WithLabelText(IText(12.0f, mutedColor, "Roboto-Regular"))
+      .WithValueText(IText(13.0f, textColor, "Roboto-Regular"));
+
+    graphics->AttachControl(new ITextControl(IRECT(30, 18, 350, 58), "KissingDuck", titleText));
+    graphics->AttachControl(new ITextControl(IRECT(590, 20, 950, 55), "Ready", statusText),
+                            kStatusControlTag);
+
+    graphics->AttachControl(new ITextControl(IRECT(30, 64, 250, 84), "TRIGGER SOURCE", sectionText));
+    graphics->AttachControl(new IVTabSwitchControl(
+      IRECT(30, 86, 530, 126), kTriggerMode,
+      {"REPEAT", "SIDECHAIN", "MIDI", "INPUT"}, "", style));
+
+    graphics->AttachControl(new ITextControl(IRECT(555, 64, 750, 84), "ENVELOPE LENGTH", sectionText));
+    graphics->AttachControl(new IVTabSwitchControl(
+      IRECT(555, 86, 950, 126), kLength,
+      {"1/16", "1/8", "1/4", "1/2", "1 BAR"}, "", style));
+
+    graphics->AttachControl(new ITextControl(IRECT(30, 142, 300, 165), "GAIN ENVELOPE", sectionText));
+    graphics->AttachControl(new kissingduck::ui::EnvelopeControl(
+      IRECT(30, 166, 685, 526),
+      [this](const auto* points, std::size_t count) { SetEnvelopePointsFromUI(points, count); }));
+
+    graphics->AttachControl(new ITextControl(IRECT(715, 142, 950, 165), "QUICK / DETECTOR", sectionText));
+    graphics->AttachControl(new IVKnobControl(IRECT(710, 170, 820, 280), kAmount, "AMOUNT", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(835, 170, 945, 280), kSmooth, "SMOOTH", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(710, 292, 820, 402), kThreshold, "THRESHOLD", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(835, 292, 945, 402), kHysteresis, "HYSTERESIS", style, true));
+    graphics->AttachControl(new IVKnobControl(IRECT(772, 414, 882, 524), kHoldOff, "HOLD-OFF", style, true));
+
+    const IText helpText(12.0f, mutedColor, "Roboto-Regular", EAlign::Near);
+    graphics->AttachControl(new ITextControl(
+      IRECT(32, 548, 948, 580),
+      "Double-click to add  |  Drag to move  |  Right-click to delete  |  Shift-drag for free timing",
+      helpText));
+    graphics->AttachControl(new ITextControl(
+      IRECT(32, 582, 948, 605),
+      "Sidechain: enable the plug-in side-chain in Cubase, then send your kick to it.",
+      IText(12.0f, accentColor, "Roboto-Regular", EAlign::Near)));
+  };
+#endif
+}
+
+void KissingDuck::OnIdle()
+{
+#if IPLUG_EDITOR
+  auto* graphics = GetUI();
+  if(graphics == nullptr)
+    return;
+
+  const auto mode = static_cast<TriggerMode>(GetParam(kTriggerMode)->Int());
+  const bool connected = mSidechainConnected.load(std::memory_order_relaxed);
+  const double gain = std::clamp(mCurrentGain.load(std::memory_order_relaxed), 1.0e-9, 1.0);
+  const double reductionDb = -20.0 * std::log10(gain);
+  const unsigned int dropped = mDroppedMidiTriggers.exchange(0, std::memory_order_relaxed);
+
+  char status[192] {};
+  if(dropped > 0)
+    std::snprintf(status, sizeof(status), "MIDI queue full: %u events ignored", dropped);
+  else if(mode == TriggerMode::Sidechain && !connected)
+    std::snprintf(status, sizeof(status), "Sidechain not connected");
+  else
+    std::snprintf(status, sizeof(status), "Gain reduction %.1f dB%s", reductionDb,
+                  mode == TriggerMode::Sidechain ? "  |  Sidechain connected" : "");
+
+  if(auto* control = graphics->GetControlWithTag(kStatusControlTag))
+    control->As<ITextControl>()->SetStr(status);
+#endif
+}
+
+void KissingDuck::SetEnvelopePointsFromUI(const kissingduck::dsp::EnvelopePoint* points,
+                                          std::size_t count) noexcept
+{
+  if(points == nullptr || count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
+    return;
+
+  mEnvelopePointCount.store(0, std::memory_order_release);
+  for(std::size_t index = 0; index < count; ++index)
+  {
+    mEnvelopePositions[index].store(points[index].position, std::memory_order_relaxed);
+    mEnvelopeGains[index].store(points[index].gain, std::memory_order_relaxed);
+    mEnvelopeTensions[index].store(points[index].tension, std::memory_order_relaxed);
+  }
+  mEnvelopePointCount.store(count, std::memory_order_release);
+}
+
+void KissingDuck::syncEnvelopeFromUI() noexcept
+{
+  const std::size_t count = mEnvelopePointCount.load(std::memory_order_acquire);
+  if(count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
+    return;
+
+  std::array<kissingduck::dsp::EnvelopePoint, kissingduck::dsp::kMaxEnvelopePoints> points {};
+  for(std::size_t index = 0; index < count; ++index)
+  {
+    points[index] = {
+      mEnvelopePositions[index].load(std::memory_order_relaxed),
+      mEnvelopeGains[index].load(std::memory_order_relaxed),
+      mEnvelopeTensions[index].load(std::memory_order_relaxed),
+    };
+  }
+  mEnvelope.setPoints(points.data(), count);
+}
+
+#if IPLUG_DSP
+namespace
+{
+double beatsForLength(int length) noexcept
+{
+  switch(static_cast<EnvelopeLength>(length))
+  {
+    case EnvelopeLength::Sixteenth: return 0.25;
+    case EnvelopeLength::Eighth: return 0.5;
+    case EnvelopeLength::Quarter: return 1.0;
+    case EnvelopeLength::Half: return 2.0;
+    case EnvelopeLength::Bar: return 4.0;
+  }
+  return 1.0;
+}
+}
+
+void KissingDuck::OnReset()
+{
+  const double sampleRate = GetSampleRate();
+  mRunner.reset(sampleRate);
+  mSmoother.reset(sampleRate, GetParam(kSmooth)->Value(), 1.0);
+  mAudioTrigger.reset(sampleRate);
+  mMidiTriggerCount = 0;
+}
+
+void KissingDuck::GetBusName(ERoute direction, int busIdx, int, WDL_String& name) const
+{
+  if(direction == ERoute::kInput)
+    name.Set(busIdx == 0 ? "Main Input" : "Sidechain");
+  else
+    name.Set("Main Output");
+}
+
+void KissingDuck::ProcessMidiMsg(const IMidiMsg& message)
+{
+  if(message.StatusMsg() != IMidiMsg::kNoteOn || message.Velocity() <= 0)
+    return;
+
+  if(mMidiTriggerCount >= kMaximumMidiTriggersPerBlock)
+  {
+    mDroppedMidiTriggers.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
+
+  const int offset = std::max(0, message.mOffset);
+  int insertAt = mMidiTriggerCount;
+  while(insertAt > 0 && mMidiTriggerOffsets[insertAt - 1] > offset)
+  {
+    mMidiTriggerOffsets[insertAt] = mMidiTriggerOffsets[insertAt - 1];
+    --insertAt;
+  }
+  mMidiTriggerOffsets[insertAt] = offset;
+  ++mMidiTriggerCount;
+}
+
+void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
+{
+  syncEnvelopeFromUI();
+  const auto mode = static_cast<TriggerMode>(GetParam(kTriggerMode)->Int());
+  const double amount = GetParam(kAmount)->Value() * 0.01;
+  const double tempo = std::max(1.0, GetTempo());
+  const double beats = beatsForLength(GetParam(kLength)->Int());
+  const double lengthSeconds = beats * 60.0 / tempo;
+
+  mRunner.setLengthSeconds(lengthSeconds);
+  mRunner.setAmount(amount);
+  mSmoother.setSmoothingMilliseconds(GetParam(kSmooth)->Value());
+  mAudioTrigger.configure({GetParam(kThreshold)->Value(),
+                           GetParam(kHysteresis)->Value(),
+                           GetParam(kHoldOff)->Value()});
+
+  const int channels = NOutChansConnected();
+  const bool mainRightConnected = IsChannelConnected(ERoute::kInput, 1);
+  const bool sidechainLeftConnected = IsChannelConnected(ERoute::kInput, 2);
+  const bool sidechainRightConnected = IsChannelConnected(ERoute::kInput, 3);
+  mSidechainConnected.store(sidechainLeftConnected || sidechainRightConnected,
+                            std::memory_order_relaxed);
+  const double samplesPerBeat = GetSampleRate() * 60.0 / tempo;
+  const double blockPpq = GetPPQPos();
+  int nextMidiTrigger = 0;
+
+  for(int sampleIndex = 0; sampleIndex < nFrames; ++sampleIndex)
+  {
+    double targetGain = 1.0;
+
+    if(mode == TriggerMode::Repeat)
+    {
+      if(GetTransportIsRunning() && std::isfinite(blockPpq) && blockPpq >= 0.0)
+      {
+        const double ppq = blockPpq + (static_cast<double>(sampleIndex) / samplesPerBeat);
+        double phase = std::fmod(ppq, beats) / beats;
+        if(phase < 0.0)
+          phase += 1.0;
+        const double envelopeGain = mEnvelope.evaluate(phase);
+        targetGain = 1.0 - (amount * (1.0 - envelopeGain));
+      }
+    }
+    else
+    {
+      bool shouldTrigger = false;
+      if(mode == TriggerMode::Midi)
+      {
+        while(nextMidiTrigger < mMidiTriggerCount
+              && mMidiTriggerOffsets[nextMidiTrigger] <= sampleIndex)
+        {
+          shouldTrigger = true;
+          ++nextMidiTrigger;
+        }
+      }
+      else if(mode == TriggerMode::Sidechain)
+      {
+        const double left = sidechainLeftConnected ? inputs[2][sampleIndex] : 0.0;
+        const double right = sidechainRightConnected ? inputs[3][sampleIndex] : left;
+        shouldTrigger = mAudioTrigger.processSample(left, right);
+      }
+      else if(mode == TriggerMode::Input)
+      {
+        const double left = inputs[0][sampleIndex];
+        const double right = mainRightConnected ? inputs[1][sampleIndex] : left;
+        shouldTrigger = mAudioTrigger.processSample(left, right);
+      }
+
+      if(shouldTrigger)
+        mRunner.trigger();
+      targetGain = mRunner.process(mEnvelope);
+    }
+
+    const double gain = mSmoother.process(targetGain);
+    for(int channel = 0; channel < channels; ++channel)
+      outputs[channel][sampleIndex] = inputs[channel][sampleIndex] * gain;
+  }
+
+  mMidiTriggerCount = 0;
+  mCurrentGain.store(mSmoother.current(), std::memory_order_relaxed);
+}
+#endif
