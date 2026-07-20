@@ -9,6 +9,11 @@
 #include <array>
 #include <atomic>
 
+static_assert(std::atomic<double>::is_always_lock_free,
+              "Audio/UI parameter exchange must be lock-free on Windows x64.");
+static_assert(std::atomic<std::size_t>::is_always_lock_free,
+              "Envelope point count exchange must be lock-free on Windows x64.");
+
 constexpr int kNumPresets = 1;
 
 enum EParams

@@ -9,6 +9,11 @@
 
 namespace kissingduck::visualization
 {
+static_assert(std::atomic<float>::is_always_lock_free,
+              "Scope samples must be lock-free on the supported platform.");
+static_assert(std::atomic<std::uint64_t>::is_always_lock_free,
+              "Scope write index must be lock-free on the supported platform.");
+
 constexpr std::size_t kScopeSamples = 256;
 
 struct ScopeSnapshot
