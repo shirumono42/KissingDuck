@@ -3,6 +3,10 @@ project(SideContour VERSION 0.1.0 LANGUAGES C CXX)
 
 include(CTest)
 
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 add_library(sidecontour_dsp STATIC
   src/dsp/Envelope.cpp
   src/dsp/Envelope.h
