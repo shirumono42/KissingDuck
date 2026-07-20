@@ -2,6 +2,7 @@
 
 #include "IControls.h"
 #include "IPlug_include_in_plug_src.h"
+#include "diagnostics/UserLog.h"
 #include "ui/EnvelopeControl.h"
 
 #include <algorithm>
@@ -9,6 +10,8 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+
+namespace diagnostics = kissingduck::diagnostics;
 
 KissingDuck::KissingDuck(const InstanceInfo& info)
   : Plugin(info, MakeConfig(kNumParams, kNumPresets))
@@ -138,35 +141,40 @@ int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
   std::uint32_t magic = 0;
   std::uint32_t version = 0;
   std::uint32_t count = 0;
+  const auto invalidState = []() {
+    diagnostics::UserLog::Append(diagnostics::Level::Error,
+      "Could not restore plug-in state because it was invalid or unsupported. / プラグイン状態が破損しているか未対応のため復元できませんでした。");
+    return -1;
+  };
 
   startPos = chunk.Get(&magic, startPos);
   if(startPos < 0)
-    return -1;
+    return invalidState();
   startPos = chunk.Get(&version, startPos);
   if(startPos < 0)
-    return -1;
+    return invalidState();
   startPos = chunk.Get(&count, startPos);
   if(startPos < 0 || magic != expectedMagic || version > supportedVersion ||
      count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
-    return -1;
+    return invalidState();
 
   std::array<kissingduck::dsp::EnvelopePoint, kissingduck::dsp::kMaxEnvelopePoints> points {};
   for(std::uint32_t index = 0; index < count; ++index)
   {
     startPos = chunk.Get(&points[index].position, startPos);
     if(startPos < 0)
-      return -1;
+      return invalidState();
     startPos = chunk.Get(&points[index].gain, startPos);
     if(startPos < 0)
-      return -1;
+      return invalidState();
     startPos = chunk.Get(&points[index].tension, startPos);
     if(startPos < 0)
-      return -1;
+      return invalidState();
   }
 
   kissingduck::dsp::Envelope validationEnvelope;
   if(!validationEnvelope.setPoints(points.data(), count))
-    return -1;
+    return invalidState();
 
   SetEnvelopePointsFromUI(points.data(), count);
   updateEnvelopeControlFromState();
@@ -175,16 +183,42 @@ int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
 
 void KissingDuck::OnIdle()
 {
-#if IPLUG_EDITOR
-  auto* graphics = GetUI();
-  if(graphics == nullptr)
-    return;
-
   const auto mode = static_cast<TriggerMode>(GetParam(kTriggerMode)->Int());
   const bool connected = mSidechainConnected.load(std::memory_order_relaxed);
   const double gain = std::clamp(mCurrentGain.load(std::memory_order_relaxed), 1.0e-9, 1.0);
   const double reductionDb = -20.0 * std::log10(gain);
   const unsigned int dropped = mDroppedMidiTriggers.exchange(0, std::memory_order_relaxed);
+
+  if(!mDiagnosticsStarted)
+  {
+    diagnostics::UserLog::Append(diagnostics::Level::Info,
+      "KissingDuck 0.1.0 started. / KissingDuck 0.1.0 を開始しました。");
+    diagnostics::UserLog::Append(diagnostics::Level::Info,
+      "Log file / ログ: " + diagnostics::UserLog::PathForDisplay());
+    mDiagnosticsStarted = true;
+    mLastLoggedSidechainState = connected;
+  }
+  else if(connected != mLastLoggedSidechainState)
+  {
+    diagnostics::UserLog::Append(
+      connected ? diagnostics::Level::Info : diagnostics::Level::Warning,
+      connected
+        ? "Sidechain connected. / サイドチェインが接続されました。"
+        : "Sidechain disconnected. Check Cubase routing. / サイドチェインが切断されました。Cubaseのルーティングを確認してください。");
+    mLastLoggedSidechainState = connected;
+  }
+
+  if(dropped > 0)
+  {
+    diagnostics::UserLog::Append(diagnostics::Level::Warning,
+      "MIDI trigger queue was full; " + std::to_string(dropped) +
+      " event(s) were ignored. / MIDIトリガー待ち行列が満杯のためイベントを無視しました。");
+  }
+
+#if IPLUG_EDITOR
+  auto* graphics = GetUI();
+  if(graphics == nullptr)
+    return;
 
   char status[192] {};
   if(dropped > 0)
