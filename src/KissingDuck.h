@@ -41,10 +41,14 @@ enum class EnvelopeLength
 using namespace iplug;
 using namespace igraphics;
 
-class SideContour final : public Plugin
+class KissingDuck final : public Plugin
 {
 public:
-  explicit SideContour(const InstanceInfo& info);
+  explicit KissingDuck(const InstanceInfo& info);
+  void OnIdle() override;
+
+  void SetEnvelopePointsFromUI(const kissingduck::dsp::EnvelopePoint* points,
+                               std::size_t count) noexcept;
 
 #if IPLUG_DSP
   void OnReset() override;
@@ -55,12 +59,21 @@ public:
 
 private:
   static constexpr int kMaximumMidiTriggersPerBlock = 128;
+  static constexpr int kStatusControlTag = 1000;
 
-  sidecontour::dsp::Envelope mEnvelope;
-  sidecontour::dsp::EnvelopeRunner mRunner;
-  sidecontour::dsp::GainSmoother mSmoother;
-  sidecontour::dsp::TriggerDetector mAudioTrigger;
+  void syncEnvelopeFromUI() noexcept;
+
+  kissingduck::dsp::Envelope mEnvelope;
+  kissingduck::dsp::EnvelopeRunner mRunner;
+  kissingduck::dsp::GainSmoother mSmoother;
+  kissingduck::dsp::TriggerDetector mAudioTrigger;
   std::array<int, kMaximumMidiTriggersPerBlock> mMidiTriggerOffsets {};
   int mMidiTriggerCount = 0;
   std::atomic<unsigned int> mDroppedMidiTriggers {0};
+  std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopePositions {};
+  std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopeGains {};
+  std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopeTensions {};
+  std::atomic<std::size_t> mEnvelopePointCount {0};
+  std::atomic<bool> mSidechainConnected {false};
+  std::atomic<double> mCurrentGain {1.0};
 };

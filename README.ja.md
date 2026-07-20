@@ -1,8 +1,8 @@
-# SideContour
+# KissingDuck
 
 [English README](README.md)
 
-SideContourは、Windows版Cubaseでの使用を最初の対象とする、オープンソースの
+KissingDuckは、Windows版Cubaseでの使用を最初の対象とする、オープンソースの
 エンベロープ型ダッキングプラグインです。現在は開発中であり、まだ制作環境へ
 導入できる段階ではありません。
 
@@ -35,7 +35,7 @@ MVPで実装する機能:
 git submodule update --init --recursive
 ./scripts/bootstrap.ps1
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --target SideContour-vst3 SideContour-app
+cmake --build build --config Release --target KissingDuck-vst3 KissingDuck-app
 ```
 
 `bootstrap.ps1`は、スクリプト内に記録したMIT版VST3 SDKの固定revisionを取得します。

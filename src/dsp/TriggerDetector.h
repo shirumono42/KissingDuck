@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace sidecontour::dsp
+namespace kissingduck::dsp
 {
 struct TriggerSettings
 {

@@ -20,7 +20,7 @@ void expect(bool condition, const char* message)
 
 int main()
 {
-  using namespace sidecontour::dsp;
+  using namespace kissingduck::dsp;
 
   TriggerDetector detector;
   detector.reset(1000.0);

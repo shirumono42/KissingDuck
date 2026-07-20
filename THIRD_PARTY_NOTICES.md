@@ -40,7 +40,7 @@ Older VST3 licensing terms are not accepted for this project.
 
 ## Product and trademark separation
 
-SideContour is an independent clean implementation. Devious Machines Duck and
+KissingDuck is an independent clean implementation. Devious Machines Duck and
 Duck 2 are research references only. Their name, logo, user interface assets,
 manual text, presets, curves, binaries, and internal code are not dependencies
 and must not be copied into this repository.

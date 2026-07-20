@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-namespace sidecontour::dsp
+namespace kissingduck::dsp
 {
 namespace
 {

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SideContour VERSION 0.1.0 LANGUAGES C CXX)
+project(KissingDuck VERSION 0.1.0 LANGUAGES C CXX)
 
 include(CTest)
 
@@ -7,23 +7,23 @@ if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-add_library(sidecontour_dsp STATIC
+add_library(kissingduck_dsp STATIC
   src/dsp/Envelope.cpp
   src/dsp/Envelope.h
   src/dsp/TriggerDetector.cpp
   src/dsp/TriggerDetector.h
 )
-target_include_directories(sidecontour_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_compile_features(sidecontour_dsp PUBLIC cxx_std_17)
+target_include_directories(kissingduck_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_features(kissingduck_dsp PUBLIC cxx_std_17)
 
 if(BUILD_TESTING)
-  add_executable(sidecontour_dsp_tests tests/EnvelopeTests.cpp)
-  target_link_libraries(sidecontour_dsp_tests PRIVATE sidecontour_dsp)
-  add_test(NAME sidecontour.dsp.envelope COMMAND sidecontour_dsp_tests)
+  add_executable(kissingduck_dsp_tests tests/EnvelopeTests.cpp)
+  target_link_libraries(kissingduck_dsp_tests PRIVATE kissingduck_dsp)
+  add_test(NAME kissingduck.dsp.envelope COMMAND kissingduck_dsp_tests)
 
-  add_executable(sidecontour_trigger_tests tests/TriggerDetectorTests.cpp)
-  target_link_libraries(sidecontour_trigger_tests PRIVATE sidecontour_dsp)
-  add_test(NAME sidecontour.dsp.trigger COMMAND sidecontour_trigger_tests)
+  add_executable(kissingduck_trigger_tests tests/TriggerDetectorTests.cpp)
+  target_link_libraries(kissingduck_trigger_tests PRIVATE kissingduck_dsp)
+  add_test(NAME kissingduck.dsp.trigger COMMAND kissingduck_trigger_tests)
 endif()
 
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/iPlug2" CACHE PATH "iPlug2 root")
@@ -37,10 +37,12 @@ find_package(iPlug2 REQUIRED)
 
 iplug_add_plugin(${PROJECT_NAME}
   SOURCES
-    src/SideContour.cpp
-    src/SideContour.h
+    src/KissingDuck.cpp
+    src/KissingDuck.h
+    src/ui/EnvelopeControl.cpp
+    src/ui/EnvelopeControl.h
     resources/font.rc
     resources/resource.h
   FORMATS APP VST3
-  LINK sidecontour_dsp
+  LINK kissingduck_dsp
 )

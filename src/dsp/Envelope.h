@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-namespace sidecontour::dsp
+namespace kissingduck::dsp
 {
 constexpr std::size_t kMaxEnvelopePoints = 32;
 
