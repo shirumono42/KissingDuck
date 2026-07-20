@@ -36,6 +36,10 @@ if(BUILD_TESTING)
   add_executable(kissingduck_timing_tests tests/TimingTests.cpp)
   target_link_libraries(kissingduck_timing_tests PRIVATE kissingduck_dsp)
   add_test(NAME kissingduck.dsp.timing COMMAND kissingduck_timing_tests)
+
+  add_executable(kissingduck_integration_tests tests/DuckingIntegrationTests.cpp)
+  target_link_libraries(kissingduck_integration_tests PRIVATE kissingduck_dsp)
+  add_test(NAME kissingduck.dsp.integration COMMAND kissingduck_integration_tests)
 endif()
 
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/iPlug2" CACHE PATH "iPlug2 root")
