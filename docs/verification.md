@@ -5,7 +5,8 @@ Last updated: 2026-07-20
 ## Completed
 
 - Debug and Release builds on Windows 11 x64 with Visual Studio 2022 and Windows SDK 10.0.26100
-- three unit-test groups covering DSP, audio triggering, and the fixed-size scope
+- four unit-test groups covering DSP, audio triggering, the fixed-size scope,
+  and time-signature-aware musical timing
 - real standalone launch, node selection, tension editing, and visual screenshot review
 - VST3 auxiliary input explicitly named `Sidechain`
 - Steinberg VST3 Validator: 47 passed / 0 failed

@@ -5,7 +5,7 @@
 ## 完了
 
 - Windows 11 x64、Visual Studio 2022、Windows SDK 10.0.26100でDebug／Releaseビルド
-- DSP、音声Trigger、固定長Scopeの単体テスト3件
+- DSP、音声Trigger、固定長Scope、変拍子Timingの単体テスト4件
 - Standalone実起動、ノード選択、Tension変更、画面キャプチャの目視確認
 - VST3 auxiliary input名が `Sidechain` であること
 - Steinberg VST3 Validator: 47 passed / 0 failed

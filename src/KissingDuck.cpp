@@ -19,7 +19,7 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
   GetParam(kAmount)->InitPercentage("Amount", 75.0);
   GetParam(kTriggerMode)->InitEnum("Trigger", static_cast<int>(TriggerMode::Repeat),
                                    {"Repeat", "Sidechain", "MIDI", "Input"});
-  GetParam(kLength)->InitEnum("Length", static_cast<int>(EnvelopeLength::Quarter),
+  GetParam(kLength)->InitEnum("Length", static_cast<int>(kissingduck::dsp::MusicalLength::Quarter),
                               {"1/16", "1/8", "1/4", "1/2", "1 bar"});
   GetParam(kSmooth)->InitDouble("Smooth", 3.0, 0.0, 30.0, 0.1, "ms");
   GetParam(kStartOffset)->InitDouble("Start Offset", 0.0, 0.0, 100.0, 0.1, "ms");
@@ -301,22 +301,6 @@ void KissingDuck::syncEnvelopeFromUI() noexcept
 }
 
 #if IPLUG_DSP
-namespace
-{
-double beatsForLength(int length) noexcept
-{
-  switch(static_cast<EnvelopeLength>(length))
-  {
-    case EnvelopeLength::Sixteenth: return 0.25;
-    case EnvelopeLength::Eighth: return 0.5;
-    case EnvelopeLength::Quarter: return 1.0;
-    case EnvelopeLength::Half: return 2.0;
-    case EnvelopeLength::Bar: return 4.0;
-  }
-  return 1.0;
-}
-}
-
 void KissingDuck::OnReset()
 {
   const double sampleRate = GetSampleRate();
@@ -363,7 +347,12 @@ void KissingDuck::ProcessBlock(sample** inputs, sample** outputs, int nFrames)
   const auto mode = static_cast<TriggerMode>(GetParam(kTriggerMode)->Int());
   const double amount = GetParam(kAmount)->Value() * 0.01;
   const double tempo = std::max(1.0, GetTempo());
-  const double beats = beatsForLength(GetParam(kLength)->Int());
+  int timeSignatureNumerator = 4;
+  int timeSignatureDenominator = 4;
+  GetTimeSig(timeSignatureNumerator, timeSignatureDenominator);
+  const double beats = kissingduck::dsp::lengthInQuarterNotes(
+    static_cast<kissingduck::dsp::MusicalLength>(GetParam(kLength)->Int()),
+    timeSignatureNumerator, timeSignatureDenominator);
   const double lengthSeconds = beats * 60.0 / tempo;
   const double startOffsetSeconds = GetParam(kStartOffset)->Value() * 0.001;
   const int startOffsetSamples = static_cast<int>(

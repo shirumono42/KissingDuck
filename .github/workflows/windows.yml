@@ -23,7 +23,7 @@ jobs:
         run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 
       - name: Build VST3 and tests
-        run: cmake --build build --config Release --target KissingDuck-vst3 kissingduck_dsp_tests kissingduck_trigger_tests kissingduck_scope_tests --parallel
+        run: cmake --build build --config Release --target KissingDuck-vst3 kissingduck_dsp_tests kissingduck_trigger_tests kissingduck_scope_tests kissingduck_timing_tests --parallel
 
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
