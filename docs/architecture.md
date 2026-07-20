@@ -12,8 +12,8 @@ meter/diagnostic snapshots through bounded lock-free queues or atomics.
 
 ## Modules / モジュール
 
-- `dsp`: envelope evaluation, gain smoothing, sample-accurate timing
-- `trigger`: repeat, MIDI, side-chain/input detector and retrigger state machine
+- `dsp`: envelope, smoothing, sample-accurate timing, and audio trigger detector
+- `visualization`: bounded atomic trigger/output scope snapshots
 - `state`: versioned parameters, editable envelope, preset serialisation
 - `ui`: envelope editor, scopes, meters, connection and latency guidance
 - `diagnostics`: rate-limited user-facing messages outside the audio callback
@@ -37,4 +37,3 @@ its side-chain routing control.
 - Cubase insertion, auxiliary bus visibility, routed kick detection, automation,
   project reload, tempo changes, and offline export comparison
 - no completion claim based only on numerical or headless checks
-
