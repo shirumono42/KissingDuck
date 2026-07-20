@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace kissingduck::ui
 {
@@ -37,6 +38,8 @@ void EnvelopeControl::SetPoints(const kissingduck::dsp::EnvelopePoint* points, s
     return;
 
   mPoints.assign(points, points + count);
+  mUndoHistory.clear();
+  mRedoHistory.clear();
   mSelectedPoint = -1;
   SetDirty(false);
 }
@@ -115,14 +118,26 @@ void EnvelopeControl::Draw(IGraphics& graphics)
     graphics.FillCircle(color, screenX(mPoints[index].position), screenY(mPoints[index].gain),
                         static_cast<int>(index) == mSelectedPoint ? 7.0f : 5.5f);
   }
+
+  if(mSelectedPoint >= 0 && mSelectedPoint < static_cast<int>(mPoints.size()))
+  {
+    const auto& point = mPoints[static_cast<std::size_t>(mSelectedPoint)];
+    char details[128] {};
+    std::snprintf(details, sizeof(details), "Time %.3f  |  Gain %.1f%%  |  Curve %+.2f",
+                  point.position, point.gain * 100.0, point.tension);
+    graphics.DrawText(IText(11.0f, kSelectedColor, "Roboto-Regular", EAlign::Near),
+                      details, IRECT(plot.L + 8.0f, plot.T + 6.0f, plot.R, plot.T + 28.0f));
+  }
 }
 
 void EnvelopeControl::OnMouseDown(float x, float y, const IMouseMod& modifiers)
 {
   mSelectedPoint = hitTest(x, y);
+  mDragHistoryCaptured = false;
   if(modifiers.R && mSelectedPoint > 0
      && mSelectedPoint < static_cast<int>(mPoints.size()) - 1)
   {
+    pushUndoState();
     mPoints.erase(mPoints.begin() + mSelectedPoint);
     mSelectedPoint = -1;
     publish();
@@ -134,6 +149,12 @@ void EnvelopeControl::OnMouseDrag(float x, float y, float, float, const IMouseMo
 {
   if(mSelectedPoint < 0 || mSelectedPoint >= static_cast<int>(mPoints.size()))
     return;
+
+  if(!mDragHistoryCaptured)
+  {
+    pushUndoState();
+    mDragHistoryCaptured = true;
+  }
 
   auto& point = mPoints[static_cast<std::size_t>(mSelectedPoint)];
   point.gain = normalizedGain(y);
@@ -161,10 +182,57 @@ void EnvelopeControl::OnMouseDblClick(float x, float y, const IMouseMod&)
     [](const auto& candidate, double position) { return candidate.position < position; });
   if(insertion == mPoints.begin() || insertion == mPoints.end())
     return;
+  pushUndoState();
   mSelectedPoint = static_cast<int>(std::distance(mPoints.begin(), insertion));
   mPoints.insert(insertion, point);
   publish();
   SetDirty(false);
+}
+
+void EnvelopeControl::OnMouseWheel(float, float, const IMouseMod&, float delta)
+{
+  if(mSelectedPoint <= 0 || mSelectedPoint >= static_cast<int>(mPoints.size()))
+    return;
+
+  pushUndoState();
+  auto& point = mPoints[static_cast<std::size_t>(mSelectedPoint)];
+  point.tension = std::clamp(point.tension + (delta > 0.0f ? 0.05 : -0.05), -1.0, 1.0);
+  publish();
+  SetDirty(false);
+}
+
+bool EnvelopeControl::OnKeyDown(float, float, const iplug::IKeyPress& key)
+{
+  if(key.C && key.VK == iplug::kVK_Z)
+  {
+    const bool changed = key.S ? redo() : undo();
+    if(changed)
+    {
+      publish();
+      SetDirty(false);
+    }
+    return true;
+  }
+  if(key.C && key.VK == iplug::kVK_Y)
+  {
+    if(redo())
+    {
+      publish();
+      SetDirty(false);
+    }
+    return true;
+  }
+  if((key.VK == iplug::kVK_DELETE || key.VK == iplug::kVK_BACK) && mSelectedPoint > 0
+     && mSelectedPoint < static_cast<int>(mPoints.size()) - 1)
+  {
+    pushUndoState();
+    mPoints.erase(mPoints.begin() + mSelectedPoint);
+    mSelectedPoint = -1;
+    publish();
+    SetDirty(false);
+    return true;
+  }
+  return false;
 }
 
 IRECT EnvelopeControl::plotBounds() const noexcept
@@ -212,6 +280,37 @@ float EnvelopeControl::screenY(double gain) const noexcept
 {
   const auto plot = plotBounds();
   return plot.B - plot.H() * static_cast<float>(gain);
+}
+
+void EnvelopeControl::pushUndoState()
+{
+  constexpr std::size_t maximumHistory = 64;
+  if(mUndoHistory.size() >= maximumHistory)
+    mUndoHistory.erase(mUndoHistory.begin());
+  mUndoHistory.push_back(mPoints);
+  mRedoHistory.clear();
+}
+
+bool EnvelopeControl::undo()
+{
+  if(mUndoHistory.empty())
+    return false;
+  mRedoHistory.push_back(mPoints);
+  mPoints = std::move(mUndoHistory.back());
+  mUndoHistory.pop_back();
+  mSelectedPoint = -1;
+  return true;
+}
+
+bool EnvelopeControl::redo()
+{
+  if(mRedoHistory.empty())
+    return false;
+  mUndoHistory.push_back(mPoints);
+  mPoints = std::move(mRedoHistory.back());
+  mRedoHistory.pop_back();
+  mSelectedPoint = -1;
+  return true;
 }
 
 void EnvelopeControl::publish()

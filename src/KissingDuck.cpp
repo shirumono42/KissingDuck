@@ -99,7 +99,7 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
     const IText helpText(12.0f, mutedColor, "Roboto-Regular", EAlign::Near);
     graphics->AttachControl(new ITextControl(
       IRECT(32, 548, 948, 580),
-      "Double-click to add  |  Drag to move  |  Right-click to delete  |  Shift-drag for free timing",
+      "Double-click: add  |  Drag: move  |  Wheel: curve  |  Delete  |  Ctrl+Z/Y: undo/redo",
       helpText));
     graphics->AttachControl(new ITextControl(
       IRECT(32, 582, 948, 605),
