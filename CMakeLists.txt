@@ -13,6 +13,8 @@ add_library(kissingduck_dsp STATIC
   src/dsp/Envelope.h
   src/dsp/TriggerDetector.cpp
   src/dsp/TriggerDetector.h
+  src/dsp/Timing.cpp
+  src/dsp/Timing.h
 )
 target_include_directories(kissingduck_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(kissingduck_dsp PUBLIC cxx_std_17)
@@ -30,6 +32,10 @@ if(BUILD_TESTING)
   target_include_directories(kissingduck_scope_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
   target_compile_features(kissingduck_scope_tests PRIVATE cxx_std_17)
   add_test(NAME kissingduck.visualization.scope COMMAND kissingduck_scope_tests)
+
+  add_executable(kissingduck_timing_tests tests/TimingTests.cpp)
+  target_link_libraries(kissingduck_timing_tests PRIVATE kissingduck_dsp)
+  add_test(NAME kissingduck.dsp.timing COMMAND kissingduck_timing_tests)
 endif()
 
 set(IPLUG2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/iPlug2" CACHE PATH "iPlug2 root")

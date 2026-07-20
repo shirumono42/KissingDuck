@@ -3,6 +3,7 @@
 #include "IPlug_include_in_plug_hdr.h"
 #include "dsp/Envelope.h"
 #include "dsp/TriggerDetector.h"
+#include "dsp/Timing.h"
 #include "visualization/ScopeBuffer.h"
 
 #include <array>
@@ -29,15 +30,6 @@ enum class TriggerMode
   Sidechain,
   Midi,
   Input,
-};
-
-enum class EnvelopeLength
-{
-  Sixteenth = 0,
-  Eighth,
-  Quarter,
-  Half,
-  Bar,
 };
 
 using namespace iplug;
