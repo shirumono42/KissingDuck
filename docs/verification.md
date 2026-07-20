@@ -22,14 +22,13 @@ Last updated: 2026-07-20
 
 ## Deferred on this machine
 
-- Cubase 13 is installed and was started, but the user deferred interaction
-  beyond its safe-mode dialog
-- insertion, side-chain button, Send routing, and audio triggering inside Cubase
+- The user confirmed the basic Cubase 13 check on 2026-07-20. Detailed screen
+  captures or project files are not stored in this repository.
 - MIDI routing, tempo track, mid-song start, loop, and offline export
 - project save/reload
 - first GitHub Actions run after repository publication
 
-Do not describe the build as a Cubase-validated release until these checks pass.
+Do not describe the build as fully Cubase-validated until the remaining checks pass.
 
 ## Manual Cubase checklist
 
