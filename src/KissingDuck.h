@@ -81,4 +81,6 @@ private:
   std::atomic<std::size_t> mEnvelopePointCount {0};
   std::atomic<bool> mSidechainConnected {false};
   std::atomic<double> mCurrentGain {1.0};
+  bool mDiagnosticsStarted = false;
+  bool mLastLoggedSidechainState = false;
 };

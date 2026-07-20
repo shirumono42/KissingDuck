@@ -5,6 +5,7 @@ include(CTest)
 
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  add_compile_options(/utf-8)
 endif()
 
 add_library(kissingduck_dsp STATIC
@@ -39,6 +40,8 @@ iplug_add_plugin(${PROJECT_NAME}
   SOURCES
     src/KissingDuck.cpp
     src/KissingDuck.h
+    src/diagnostics/UserLog.cpp
+    src/diagnostics/UserLog.h
     src/ui/EnvelopeControl.cpp
     src/ui/EnvelopeControl.h
     resources/font.rc
