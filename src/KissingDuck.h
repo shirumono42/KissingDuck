@@ -46,6 +46,9 @@ class KissingDuck final : public Plugin
 public:
   explicit KissingDuck(const InstanceInfo& info);
   void OnIdle() override;
+  void OnUIOpen() override;
+  bool SerializeState(IByteChunk& chunk) const override;
+  int UnserializeState(const IByteChunk& chunk, int startPos) override;
 
   void SetEnvelopePointsFromUI(const kissingduck::dsp::EnvelopePoint* points,
                                std::size_t count) noexcept;
@@ -60,8 +63,10 @@ public:
 private:
   static constexpr int kMaximumMidiTriggersPerBlock = 128;
   static constexpr int kStatusControlTag = 1000;
+  static constexpr int kEnvelopeControlTag = 1001;
 
   void syncEnvelopeFromUI() noexcept;
+  void updateEnvelopeControlFromState();
 
   kissingduck::dsp::Envelope mEnvelope;
   kissingduck::dsp::EnvelopeRunner mRunner;

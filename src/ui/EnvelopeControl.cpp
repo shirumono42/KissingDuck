@@ -26,6 +26,16 @@ EnvelopeControl::EnvelopeControl(const IRECT& bounds, ChangeCallback callback)
   SetTooltip("Double-click: add point | Drag: move | Right-click: delete | Shift: free timing");
 }
 
+void EnvelopeControl::SetPoints(const kissingduck::dsp::EnvelopePoint* points, std::size_t count)
+{
+  if(points == nullptr || count < 2 || count > kMaximumUiPoints)
+    return;
+
+  mPoints.assign(points, points + count);
+  mSelectedPoint = -1;
+  SetDirty(false);
+}
+
 void EnvelopeControl::Draw(IGraphics& graphics)
 {
   const auto plot = plotBounds();

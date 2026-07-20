@@ -15,6 +15,7 @@ public:
 
   EnvelopeControl(const iplug::igraphics::IRECT& bounds, ChangeCallback callback);
 
+  void SetPoints(const kissingduck::dsp::EnvelopePoint* points, std::size_t count);
   void Draw(iplug::igraphics::IGraphics& graphics) override;
   void OnMouseDown(float x, float y, const iplug::igraphics::IMouseMod& modifiers) override;
   void OnMouseDrag(float x, float y, float deltaX, float deltaY,
