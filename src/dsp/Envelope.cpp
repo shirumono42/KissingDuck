@@ -125,6 +125,7 @@ void EnvelopeRunner::reset(double sampleRate) noexcept
 {
   mSampleRate = std::max(1.0, sampleRate);
   mPhase = 1.0;
+  mPendingSamples = 0;
   mActive = false;
   setLengthSeconds(mLengthSeconds);
 }
@@ -142,13 +143,20 @@ void EnvelopeRunner::setAmount(double normalizedAmount) noexcept
 
 void EnvelopeRunner::trigger() noexcept
 {
+  triggerAfterSamples(0);
+}
+
+void EnvelopeRunner::triggerAfterSamples(int delaySamples) noexcept
+{
   mPhase = 0.0;
+  mPendingSamples = std::max(0, delaySamples);
   mActive = true;
 }
 
 void EnvelopeRunner::stop() noexcept
 {
   mPhase = 1.0;
+  mPendingSamples = 0;
   mActive = false;
 }
 
@@ -156,6 +164,11 @@ double EnvelopeRunner::process(const Envelope& envelope) noexcept
 {
   if(!mActive)
     return 1.0;
+  if(mPendingSamples > 0)
+  {
+    --mPendingSamples;
+    return 1.0;
+  }
 
   const double envelopeGain = envelope.evaluate(mPhase);
   const double outputGain = 1.0 - (mAmount * (1.0 - envelopeGain));
