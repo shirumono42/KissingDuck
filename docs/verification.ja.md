@@ -1,12 +1,12 @@
 # 検証記録
 
-最終更新: 2026-07-20
+最終更新: 2026-08-01
 
 ## 完了
 
 - Windows 11 x64、Visual Studio 2022、Windows SDK 10.0.26100でDebug／Releaseビルド
 - DSP、音声Trigger、固定長Scope、変拍子Timing、Sidechain→Gain結合の自動テスト5件
-- Standalone実起動、ノード選択、Tension変更、画面キャプチャの目視確認
+- Standalone実起動、ノード追加、Bezier中間ハンドルのドラッグ、プリセット選択、画面キャプチャの目視確認
 - VST3 auxiliary input名が `Sidechain` であること
 - Steinberg VST3 Validator: 47 passed / 0 failed
   - SideChain Arrangement

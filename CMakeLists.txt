@@ -61,6 +61,8 @@ iplug_add_plugin(${PROJECT_NAME}
     src/diagnostics/UserLog.h
     src/ui/EnvelopeControl.cpp
     src/ui/EnvelopeControl.h
+    src/ui/EnvelopePresetControl.cpp
+    src/ui/EnvelopePresetControl.h
     src/visualization/ScopeBuffer.h
     resources/font.rc
     resources/resource.h

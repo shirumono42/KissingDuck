@@ -4,6 +4,7 @@
 #include "IPlug_include_in_plug_src.h"
 #include "diagnostics/UserLog.h"
 #include "ui/EnvelopeControl.h"
+#include "ui/EnvelopePresetControl.h"
 
 #include <algorithm>
 #include <array>
@@ -96,10 +97,17 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
       {"1/16", "1/8", "1/4", "1/2", "1 BAR"}, "", style));
 
     graphics->AttachControl(new ITextControl(
-      IRECT(30, 142, 500, 165), "GAIN ENVELOPE  ·  TRIGGER / OUTPUT SCOPE", sectionText));
+      IRECT(30, 142, 670, 165), "GAIN ENVELOPE  ·  DRAG BLUE HANDLES FOR CURVES", sectionText));
     graphics->AttachControl(new kissingduck::ui::EnvelopeControl(
-      IRECT(30, 166, 685, 526),
-      [this](const auto* points, std::size_t count) { SetEnvelopePointsFromUI(points, count); },
+      IRECT(30, 166, 685, 520),
+      [this](const auto* points, std::size_t count) {
+        SetEnvelopePointsFromUI(points, count);
+        if(auto* ui = GetUI())
+        {
+          if(auto* presetControl = ui->GetControlWithTag(kEnvelopePresetControlTag))
+            presetControl->As<kissingduck::ui::EnvelopePresetControl>()->ClearSelection();
+        }
+      },
       &mScope),
       kEnvelopeControlTag);
 
@@ -111,13 +119,23 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
     graphics->AttachControl(new IVKnobControl(IRECT(710, 414, 820, 524), kHysteresis, "HYSTERESIS", style, true));
     graphics->AttachControl(new IVKnobControl(IRECT(835, 414, 945, 524), kHoldOff, "HOLD-OFF", style, true));
 
+    graphics->AttachControl(new ITextControl(
+      IRECT(30, 532, 300, 552), "CURVE PRESETS", sectionText));
+    graphics->AttachControl(new kissingduck::ui::EnvelopePresetControl(
+      IRECT(30, 555, 685, 635),
+      [this](const auto& preset) {
+        SetEnvelopePointsFromUI(preset.points.data(), preset.pointCount);
+        updateEnvelopeControlFromState();
+      }),
+      kEnvelopePresetControlTag);
+
     const IText helpText(12.0f, mutedColor, "Roboto-Regular", EAlign::Near);
     graphics->AttachControl(new ITextControl(
-      IRECT(32, 548, 948, 580),
-      "Double-click: add  |  Drag: move  |  Wheel: curve  |  Delete  |  Ctrl+Z/Y: undo/redo",
+      IRECT(32, 650, 948, 676),
+      "Double-click: add node  |  Drag circle: move  |  Drag blue handle: curve  |  Delete  |  Ctrl+Z/Y",
       helpText));
     graphics->AttachControl(new ITextControl(
-      IRECT(32, 582, 948, 605),
+      IRECT(32, 680, 948, 704),
       "Sidechain: enable the plug-in side-chain in Cubase, then send your kick to it.",
       IText(12.0f, accentColor, "Roboto-Regular", EAlign::Near)));
   };

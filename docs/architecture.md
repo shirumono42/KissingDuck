@@ -12,10 +12,10 @@ meter/diagnostic snapshots through bounded lock-free queues or atomics.
 
 ## Modules / モジュール
 
-- `dsp`: envelope, smoothing, sample-accurate timing, and audio trigger detector
+- `dsp`: quadratic-Bezier envelope, static curve presets, smoothing, sample-accurate timing, and audio trigger detector
 - `visualization`: bounded atomic trigger/output scope snapshots
-- `state`: versioned parameters, editable envelope, preset serialisation
-- `ui`: envelope editor, scopes, meters, connection and latency guidance
+- `state`: versioned parameters and editable Bezier envelope state
+- `ui`: node/Bezier-handle editor, pictured curve presets, scopes, meters, connection and latency guidance
 - `diagnostics`: rate-limited user-facing messages outside the audio callback
 - `plugin`: host buses, automation, MIDI events, state and UI integration
 

@@ -29,11 +29,13 @@ public:
 
 private:
   iplug::igraphics::IRECT plotBounds() const noexcept;
-  int hitTest(float x, float y) const noexcept;
+  int hitTestPoint(float x, float y) const noexcept;
+  int hitTestHandle(float x, float y) const noexcept;
   double normalizedX(float x) const noexcept;
   double normalizedGain(float y) const noexcept;
   float screenX(double position) const noexcept;
   float screenY(double gain) const noexcept;
+  void clampIncomingHandle(std::size_t rightIndex) noexcept;
   void pushUndoState();
   bool undo();
   bool redo();
@@ -46,6 +48,7 @@ private:
   ChangeCallback mCallback;
   const kissingduck::visualization::ScopeBuffer* mScope = nullptr;
   int mSelectedPoint = -1;
+  int mSelectedHandle = -1;
   bool mDragHistoryCaptured = false;
 };
 }
