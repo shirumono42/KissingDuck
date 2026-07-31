@@ -1,4 +1,5 @@
 #include "dsp/Envelope.h"
+#include "dsp/EnvelopePresets.h"
 
 #include <array>
 #include <cmath>
@@ -29,20 +30,43 @@ int main()
   using namespace kissingduck::dsp;
 
   Envelope envelope;
-  const std::array<EnvelopePoint, 2> linear {{{0.0, 0.0, 0.0}, {1.0, 1.0, 0.0}}};
+  const std::array<EnvelopePoint, 2> linear {{{0.0, 0.0, 0.0, 0.0},
+                                                {1.0, 1.0, 0.5, 0.5}}};
   expect(envelope.setPoints(linear.data(), linear.size()), "valid envelope is accepted");
   expectNear(envelope.evaluate(-1.0), 0.0, 1.0e-12, "phase clamps below zero");
   expectNear(envelope.evaluate(0.5), 0.5, 1.0e-12, "linear midpoint is exact");
   expectNear(envelope.evaluate(2.0), 1.0, 1.0e-12, "phase clamps above one");
 
-  const std::array<EnvelopePoint, 2> curved {{{0.0, 0.0, 0.0}, {1.0, 1.0, 0.75}}};
+  const std::array<EnvelopePoint, 2> curved {{{0.0, 0.0, 0.0, 0.0},
+                                                {1.0, 1.0, 0.5, 1.0}}};
   expect(envelope.setPoints(curved.data(), curved.size()), "curved envelope is accepted");
-  expect(envelope.evaluate(0.25) > 0.25, "positive tension accelerates the segment");
+  expect(envelope.evaluate(0.25) > 0.25, "Bezier handle curves the segment upward");
 
-  const std::array<EnvelopePoint, 2> invalidOrder {{{0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}}};
+  const std::array<EnvelopePoint, 2> horizontalCurve {{{0.0, 0.0, 0.0, 0.0},
+                                                         {1.0, 1.0, 0.8, 0.5}}};
+  expect(envelope.setPoints(horizontalCurve.data(), horizontalCurve.size()),
+         "horizontal Bezier handle is accepted");
+  expect(envelope.evaluate(0.5) < 0.5,
+         "right-shifted Bezier handle delays the envelope response");
+
+  const std::array<EnvelopePoint, 2> invalidOrder {{{0.0, 0.0, 0.0, 0.0},
+                                                      {0.0, 1.0, 0.0, 0.5}}};
   expect(!envelope.setPoints(invalidOrder.data(), invalidOrder.size()), "duplicate positions are rejected");
-  const std::array<EnvelopePoint, 2> invalidGain {{{0.0, 0.0, 0.0}, {1.0, 1.1, 0.0}}};
+  const std::array<EnvelopePoint, 2> invalidGain {{{0.0, 0.0, 0.0, 0.0},
+                                                     {1.0, 1.1, 0.5, 0.5}}};
   expect(!envelope.setPoints(invalidGain.data(), invalidGain.size()), "out-of-range gain is rejected");
+  const std::array<EnvelopePoint, 2> invalidHandle {{{0.0, 0.0, 0.0, 0.0},
+                                                       {1.0, 1.0, 1.1, 0.5}}};
+  expect(!envelope.setPoints(invalidHandle.data(), invalidHandle.size()),
+         "handle outside its segment is rejected");
+
+  expect(envelopePresetCount() >= 4, "multiple curve presets are available");
+  for(std::size_t presetIndex = 0; presetIndex < envelopePresetCount(); ++presetIndex)
+  {
+    const auto& preset = envelopePreset(presetIndex);
+    expect(envelope.setPoints(preset.points.data(), preset.pointCount),
+           "each curve preset is a valid envelope");
+  }
 
   envelope.setPoints(linear.data(), linear.size());
   EnvelopeRunner runner;

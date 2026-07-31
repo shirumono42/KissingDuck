@@ -14,22 +14,44 @@ const IColor kEditorBackground {255, 12, 18, 25};
 const IColor kGridColor {255, 36, 49, 60};
 const IColor kEnvelopeColor {255, 92, 229, 190};
 const IColor kNodeColor {255, 229, 240, 246};
+const IColor kHandleColor {255, 108, 194, 255};
+const IColor kHandleGuideColor {150, 108, 194, 255};
 const IColor kSelectedColor {255, 255, 190, 92};
 const IColor kTriggerScopeColor {130, 255, 190, 92};
 const IColor kOutputScopeColor {105, 92, 229, 190};
 const IColor kTriggerMarkerColor {150, 255, 190, 92};
 constexpr std::size_t kMaximumUiPoints = 16;
+constexpr double kMinimumNodeGap = 0.001;
+constexpr double kMinimumHandleGap = 0.0005;
+
+double clamp01(double value) noexcept
+{
+  return std::clamp(value, 0.0, 1.0);
+}
+
+double ratioInRange(double value, double minimum, double maximum) noexcept
+{
+  const double width = maximum - minimum;
+  if(width <= 1.0e-12)
+    return 0.5;
+  return clamp01((value - minimum) / width);
+}
+
+double handleGainForMidpoint(double leftGain, double midpointGain, double rightGain) noexcept
+{
+  return clamp01((2.0 * midpointGain) - (0.5 * (leftGain + rightGain)));
+}
 }
 
 EnvelopeControl::EnvelopeControl(const IRECT& bounds, ChangeCallback callback,
                                  const kissingduck::visualization::ScopeBuffer* scope)
   : IControl(bounds)
-  , mPoints {{0.0, 0.25, 0.0}, {0.18, 0.25, 0.0}, {1.0, 1.0, 0.35}}
+  , mPoints {{0.0, 0.25, 0.0, 0.25}, {0.18, 0.25, 0.09, 0.25}, {1.0, 1.0, 0.59, 1.0}}
   , mCallback(std::move(callback))
   , mScope(scope)
 {
   mDblAsSingleClick = false;
-  SetTooltip("Double-click: add point | Drag: move | Right-click: delete | Shift: free timing");
+  SetTooltip("Double-click: add node | Drag circles: move node | Drag blue handles: curve");
 }
 
 void EnvelopeControl::SetPoints(const kissingduck::dsp::EnvelopePoint* points, std::size_t count)
@@ -41,6 +63,7 @@ void EnvelopeControl::SetPoints(const kissingduck::dsp::EnvelopePoint* points, s
   mUndoHistory.clear();
   mRedoHistory.clear();
   mSelectedPoint = -1;
+  mSelectedHandle = -1;
   SetDirty(false);
 }
 
@@ -95,10 +118,22 @@ void EnvelopeControl::Draw(IGraphics& graphics)
     graphics.DrawLine(kGridColor.WithOpacity(0.75f), plot.L, y, plot.R, y, nullptr, 0.8f);
   }
 
+  for(std::size_t rightIndex = 1; rightIndex < mPoints.size(); ++rightIndex)
+  {
+    const auto& left = mPoints[rightIndex - 1];
+    const auto& right = mPoints[rightIndex];
+    const float handleX = screenX(right.handlePosition);
+    const float handleY = screenY(right.handleGain);
+    graphics.DrawLine(kHandleGuideColor, screenX(left.position), screenY(left.gain),
+                      handleX, handleY, nullptr, 1.0f);
+    graphics.DrawLine(kHandleGuideColor, handleX, handleY,
+                      screenX(right.position), screenY(right.gain), nullptr, 1.0f);
+  }
+
   kissingduck::dsp::Envelope envelope;
   if(envelope.setPoints(mPoints.data(), mPoints.size()))
   {
-    constexpr int segments = 192;
+    constexpr int segments = 256;
     float previousX = screenX(0.0);
     float previousY = screenY(envelope.evaluate(0.0));
     for(int index = 1; index <= segments; ++index)
@@ -112,6 +147,16 @@ void EnvelopeControl::Draw(IGraphics& graphics)
     }
   }
 
+  for(std::size_t rightIndex = 1; rightIndex < mPoints.size(); ++rightIndex)
+  {
+    const auto& right = mPoints[rightIndex];
+    const auto color = static_cast<int>(rightIndex) == mSelectedHandle ? kSelectedColor : kHandleColor;
+    const float x = screenX(right.handlePosition);
+    const float y = screenY(right.handleGain);
+    graphics.FillCircle(color, x, y, static_cast<int>(rightIndex) == mSelectedHandle ? 6.0f : 4.5f);
+    graphics.FillCircle(kEditorBackground, x, y, 2.0f);
+  }
+
   for(std::size_t index = 0; index < mPoints.size(); ++index)
   {
     const auto color = static_cast<int>(index) == mSelectedPoint ? kSelectedColor : kNodeColor;
@@ -119,12 +164,21 @@ void EnvelopeControl::Draw(IGraphics& graphics)
                         static_cast<int>(index) == mSelectedPoint ? 7.0f : 5.5f);
   }
 
-  if(mSelectedPoint >= 0 && mSelectedPoint < static_cast<int>(mPoints.size()))
+  char details[128] {};
+  if(mSelectedHandle > 0 && mSelectedHandle < static_cast<int>(mPoints.size()))
+  {
+    const auto& handle = mPoints[static_cast<std::size_t>(mSelectedHandle)];
+    std::snprintf(details, sizeof(details), "CURVE HANDLE  Time %.3f  |  Gain %.1f%%",
+                  handle.handlePosition, handle.handleGain * 100.0);
+  }
+  else if(mSelectedPoint >= 0 && mSelectedPoint < static_cast<int>(mPoints.size()))
   {
     const auto& point = mPoints[static_cast<std::size_t>(mSelectedPoint)];
-    char details[128] {};
-    std::snprintf(details, sizeof(details), "Time %.3f  |  Gain %.1f%%  |  Curve %+.2f",
-                  point.position, point.gain * 100.0, point.tension);
+    std::snprintf(details, sizeof(details), "NODE  Time %.3f  |  Gain %.1f%%",
+                  point.position, point.gain * 100.0);
+  }
+  if(details[0] != '\0')
+  {
     graphics.DrawText(IText(11.0f, kSelectedColor, "Roboto-Regular", EAlign::Near),
                       details, IRECT(plot.L + 8.0f, plot.T + 6.0f, plot.R, plot.T + 28.0f));
   }
@@ -132,14 +186,27 @@ void EnvelopeControl::Draw(IGraphics& graphics)
 
 void EnvelopeControl::OnMouseDown(float x, float y, const IMouseMod& modifiers)
 {
-  mSelectedPoint = hitTest(x, y);
+  mSelectedPoint = hitTestPoint(x, y);
+  mSelectedHandle = mSelectedPoint < 0 ? hitTestHandle(x, y) : -1;
   mDragHistoryCaptured = false;
   if(modifiers.R && mSelectedPoint > 0
      && mSelectedPoint < static_cast<int>(mPoints.size()) - 1)
   {
+    kissingduck::dsp::Envelope source;
+    const bool sourceIsValid = source.setPoints(mPoints.data(), mPoints.size());
+    const auto removedIndex = static_cast<std::size_t>(mSelectedPoint);
     pushUndoState();
     mPoints.erase(mPoints.begin() + mSelectedPoint);
+    if(sourceIsValid && removedIndex < mPoints.size())
+    {
+      auto& right = mPoints[removedIndex];
+      const auto& left = mPoints[removedIndex - 1];
+      right.handlePosition = (left.position + right.position) * 0.5;
+      right.handleGain = handleGainForMidpoint(
+        left.gain, source.evaluate(right.handlePosition), right.gain);
+    }
     mSelectedPoint = -1;
+    mSelectedHandle = -1;
     publish();
   }
   SetDirty(false);
@@ -147,7 +214,7 @@ void EnvelopeControl::OnMouseDown(float x, float y, const IMouseMod& modifiers)
 
 void EnvelopeControl::OnMouseDrag(float x, float y, float, float, const IMouseMod& modifiers)
 {
-  if(mSelectedPoint < 0 || mSelectedPoint >= static_cast<int>(mPoints.size()))
+  if(mSelectedPoint < 0 && mSelectedHandle < 0)
     return;
 
   if(!mDragHistoryCaptured)
@@ -156,47 +223,104 @@ void EnvelopeControl::OnMouseDrag(float x, float y, float, float, const IMouseMo
     mDragHistoryCaptured = true;
   }
 
-  auto& point = mPoints[static_cast<std::size_t>(mSelectedPoint)];
-  point.gain = normalizedGain(y);
-  if(mSelectedPoint > 0 && mSelectedPoint < static_cast<int>(mPoints.size()) - 1)
+  if(mSelectedHandle > 0 && mSelectedHandle < static_cast<int>(mPoints.size()))
   {
-    double position = normalizedX(x);
-    if(!modifiers.S)
-      position = std::round(position * 16.0) / 16.0;
-    const double minimum = mPoints[static_cast<std::size_t>(mSelectedPoint - 1)].position + 0.001;
-    const double maximum = mPoints[static_cast<std::size_t>(mSelectedPoint + 1)].position - 0.001;
-    point.position = std::clamp(position, minimum, maximum);
+    auto& handle = mPoints[static_cast<std::size_t>(mSelectedHandle)];
+    const auto& left = mPoints[static_cast<std::size_t>(mSelectedHandle - 1)];
+    const double gap = std::min(kMinimumHandleGap, (handle.position - left.position) * 0.25);
+    const double minimum = left.position + gap;
+    const double maximum = handle.position - gap;
+    handle.handlePosition = std::clamp(normalizedX(x), minimum, maximum);
+    handle.handleGain = normalizedGain(y);
   }
+  else if(mSelectedPoint >= 0 && mSelectedPoint < static_cast<int>(mPoints.size()))
+  {
+    const auto index = static_cast<std::size_t>(mSelectedPoint);
+    auto& point = mPoints[index];
+    const double oldPosition = point.position;
+    double incomingRatio = 0.5;
+    double outgoingRatio = 0.5;
+    if(index > 0)
+      incomingRatio = ratioInRange(point.handlePosition, mPoints[index - 1].position, oldPosition);
+    if(index + 1 < mPoints.size())
+      outgoingRatio = ratioInRange(mPoints[index + 1].handlePosition, oldPosition,
+                                   mPoints[index + 1].position);
+
+    point.gain = normalizedGain(y);
+    if(index > 0 && index + 1 < mPoints.size())
+    {
+      double position = normalizedX(x);
+      if(!modifiers.S)
+        position = std::round(position * 16.0) / 16.0;
+      const double gap = std::min(kMinimumNodeGap,
+                                  (mPoints[index + 1].position - mPoints[index - 1].position) * 0.25);
+      const double minimum = mPoints[index - 1].position + gap;
+      const double maximum = mPoints[index + 1].position - gap;
+      point.position = std::clamp(position, minimum, maximum);
+    }
+
+    if(index > 0)
+      point.handlePosition = mPoints[index - 1].position
+                           + ((point.position - mPoints[index - 1].position) * incomingRatio);
+    if(index + 1 < mPoints.size())
+      mPoints[index + 1].handlePosition = point.position
+                                         + ((mPoints[index + 1].position - point.position) * outgoingRatio);
+    if(index > 0)
+      clampIncomingHandle(index);
+    if(index + 1 < mPoints.size())
+      clampIncomingHandle(index + 1);
+  }
+
   publish();
   SetDirty(false);
 }
 
 void EnvelopeControl::OnMouseDblClick(float x, float y, const IMouseMod&)
 {
-  if(hitTest(x, y) >= 0 || mPoints.size() >= kMaximumUiPoints)
+  if(hitTestPoint(x, y) >= 0 || hitTestHandle(x, y) >= 0 || mPoints.size() >= kMaximumUiPoints)
     return;
 
-  kissingduck::dsp::EnvelopePoint point {normalizedX(x), normalizedGain(y), 0.0};
+  kissingduck::dsp::Envelope source;
+  if(!source.setPoints(mPoints.data(), mPoints.size()))
+    return;
+
+  kissingduck::dsp::EnvelopePoint point {normalizedX(x), normalizedGain(y), 0.0, 0.0};
   const auto insertion = std::lower_bound(
     mPoints.begin(), mPoints.end(), point.position,
     [](const auto& candidate, double position) { return candidate.position < position; });
   if(insertion == mPoints.begin() || insertion == mPoints.end())
     return;
+
+  const auto insertionIndex = static_cast<std::size_t>(std::distance(mPoints.begin(), insertion));
+  const auto& left = mPoints[insertionIndex - 1];
+  point.handlePosition = (left.position + point.position) * 0.5;
+  point.handleGain = handleGainForMidpoint(
+    left.gain, source.evaluate(point.handlePosition), point.gain);
+
   pushUndoState();
-  mSelectedPoint = static_cast<int>(std::distance(mPoints.begin(), insertion));
   mPoints.insert(insertion, point);
+  auto& right = mPoints[insertionIndex + 1];
+  const auto& inserted = mPoints[insertionIndex];
+  right.handlePosition = (inserted.position + right.position) * 0.5;
+  right.handleGain = handleGainForMidpoint(
+    inserted.gain, source.evaluate(right.handlePosition), right.gain);
+  mSelectedPoint = static_cast<int>(insertionIndex);
+  mSelectedHandle = -1;
   publish();
   SetDirty(false);
 }
 
 void EnvelopeControl::OnMouseWheel(float, float, const IMouseMod&, float delta)
 {
-  if(mSelectedPoint <= 0 || mSelectedPoint >= static_cast<int>(mPoints.size()))
+  const int handleIndex = mSelectedHandle > 0 ? mSelectedHandle : mSelectedPoint;
+  if(handleIndex <= 0 || handleIndex >= static_cast<int>(mPoints.size()))
     return;
 
   pushUndoState();
-  auto& point = mPoints[static_cast<std::size_t>(mSelectedPoint)];
-  point.tension = std::clamp(point.tension + (delta > 0.0f ? 0.05 : -0.05), -1.0, 1.0);
+  auto& handle = mPoints[static_cast<std::size_t>(handleIndex)];
+  handle.handleGain = std::clamp(handle.handleGain + (delta > 0.0f ? 0.025 : -0.025), 0.0, 1.0);
+  mSelectedPoint = -1;
+  mSelectedHandle = handleIndex;
   publish();
   SetDirty(false);
 }
@@ -225,9 +349,21 @@ bool EnvelopeControl::OnKeyDown(float, float, const iplug::IKeyPress& key)
   if((key.VK == iplug::kVK_DELETE || key.VK == iplug::kVK_BACK) && mSelectedPoint > 0
      && mSelectedPoint < static_cast<int>(mPoints.size()) - 1)
   {
+    kissingduck::dsp::Envelope source;
+    const bool sourceIsValid = source.setPoints(mPoints.data(), mPoints.size());
+    const auto removedIndex = static_cast<std::size_t>(mSelectedPoint);
     pushUndoState();
     mPoints.erase(mPoints.begin() + mSelectedPoint);
+    if(sourceIsValid && removedIndex < mPoints.size())
+    {
+      auto& right = mPoints[removedIndex];
+      const auto& left = mPoints[removedIndex - 1];
+      right.handlePosition = (left.position + right.position) * 0.5;
+      right.handleGain = handleGainForMidpoint(
+        left.gain, source.evaluate(right.handlePosition), right.gain);
+    }
     mSelectedPoint = -1;
+    mSelectedHandle = -1;
     publish();
     SetDirty(false);
     return true;
@@ -240,7 +376,7 @@ IRECT EnvelopeControl::plotBounds() const noexcept
   return mRECT.GetPadded(-18.0f);
 }
 
-int EnvelopeControl::hitTest(float x, float y) const noexcept
+int EnvelopeControl::hitTestPoint(float x, float y) const noexcept
 {
   int closest = -1;
   float closestSquared = 12.0f * 12.0f;
@@ -253,6 +389,25 @@ int EnvelopeControl::hitTest(float x, float y) const noexcept
     {
       closestSquared = distanceSquared;
       closest = static_cast<int>(index);
+    }
+  }
+  return closest;
+}
+
+int EnvelopeControl::hitTestHandle(float x, float y) const noexcept
+{
+  int closest = -1;
+  float closestSquared = 11.0f * 11.0f;
+  for(std::size_t rightIndex = 1; rightIndex < mPoints.size(); ++rightIndex)
+  {
+    const auto& right = mPoints[rightIndex];
+    const float deltaX = x - screenX(right.handlePosition);
+    const float deltaY = y - screenY(right.handleGain);
+    const float distanceSquared = deltaX * deltaX + deltaY * deltaY;
+    if(distanceSquared <= closestSquared)
+    {
+      closestSquared = distanceSquared;
+      closest = static_cast<int>(rightIndex);
     }
   }
   return closest;
@@ -282,6 +437,20 @@ float EnvelopeControl::screenY(double gain) const noexcept
   return plot.B - plot.H() * static_cast<float>(gain);
 }
 
+void EnvelopeControl::clampIncomingHandle(std::size_t rightIndex) noexcept
+{
+  if(rightIndex == 0 || rightIndex >= mPoints.size())
+    return;
+
+  const auto& left = mPoints[rightIndex - 1];
+  auto& right = mPoints[rightIndex];
+  const double gap = std::min(kMinimumHandleGap, (right.position - left.position) * 0.25);
+  right.handlePosition = std::clamp(right.handlePosition,
+                                    left.position + gap,
+                                    right.position - gap);
+  right.handleGain = clamp01(right.handleGain);
+}
+
 void EnvelopeControl::pushUndoState()
 {
   constexpr std::size_t maximumHistory = 64;
@@ -299,6 +468,7 @@ bool EnvelopeControl::undo()
   mPoints = std::move(mUndoHistory.back());
   mUndoHistory.pop_back();
   mSelectedPoint = -1;
+  mSelectedHandle = -1;
   return true;
 }
 
@@ -310,6 +480,7 @@ bool EnvelopeControl::redo()
   mPoints = std::move(mRedoHistory.back());
   mRedoHistory.pop_back();
   mSelectedPoint = -1;
+  mSelectedHandle = -1;
   return true;
 }
 

@@ -6,7 +6,7 @@ KissingDuckは、描いた音量カーブをRepeat、外部サイドチェイン
 または処理対象自身の音声で再生する、Windows x64向けオープンソースVST3です。
 Cubase 13を最初の検証対象としています。
 
-![KissingDuckの編集画面](docs/screenshots/editor-ui.png)
+![Bezierハンドルとカーブプリセットを備えたKissingDuckの編集画面](docs/screenshots/editor-ui-bezier-presets.png)
 
 > 現在は0.1.0開発版です。制作プロジェクトへ導入する前にバックアップを取り、
 > 下記の既知の制限を確認してください。
@@ -16,7 +16,8 @@ Cubase 13を最初の検証対象としています。
 - モノ／ステレオのMain入出力と、モノ／ステレオの補助Sidechain入力
 - DAW拍位置へ同期するRepeat、サンプル位置を保持するMIDI Note On
 - Threshold、Hysteresis、Hold-offを備えたSidechain／Input検出
-- ノード追加・移動・削除、1/16 Snap、Tension、Undo／Redo対応のGain Envelope
+- ノード追加・移動・削除、1/16 Snap、区間ごとの2次Bezierハンドル、Undo／Redo対応のGain Envelope
+- 実際のカーブを描いたサムネイルから選べる4種類の内蔵カーブプリセット
 - Amount、Length、Smooth、0–100 msのStart Offset
 - トリガー入力、処理後出力、閾値、発火位置のリアルタイム表示
 - バージョン付きのカーブ／パラメータ保存と復元
@@ -40,12 +41,18 @@ MIDIモードでは、CubaseからプラグインへNote Onをルーティング
 
 - 空白をダブルクリック: ノード追加
 - ノードをドラッグ: 移動（通常は1/16へSnap、Shiftで一時解除）
-- マウスホイール: 選択ノードへ入る区間のTension
+- 青い中間ハンドルをドラッグ: 対応する区間のBezier曲線を時間・ゲイン方向へ調整
+- マウスホイール: 選択した区間ハンドルのゲインを微調整
 - 右クリックまたはDelete／Backspace: 内部ノード削除
 - Ctrl+Z／Ctrl+Y（Ctrl+Shift+Z）: Undo／Redo
+- 下部の `PUMP`／`TIGHT`／`SWELL`／`GATE` カード: サムネイルを見てカーブを選択
 
 Start Offsetはエンベロープ開始を後ろへずらす機能です。先読みではなく、
 プラグインレイテンシーは0 samplesです。負方向のLookaheadは未実装です。
+
+青い中間ハンドルは各ノード間の区間に1つあります。新しいノードを追加すると、
+左右の区間にもハンドルが用意されるため、点を増やすだけでは作れない滑らかな
+曲線を細かく作れます。プリセットを選ぶと現在のカーブ全体を置き換えます。
 
 ## 診断ログ
 
@@ -96,7 +103,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 - Windows x64／VST3のみ
 - Lookahead、Trigger Filter／Audition、MIDI Note Range／Velocity Scalingは未実装
-- プリセットブラウザー、マルチバンド、Trace、グループ同期は未実装
+- マルチバンド、Trace、グループ同期は未実装
 - コード署名とインストーラーは未提供
 - 0.1.xでは状態形式が変更される可能性があります
 

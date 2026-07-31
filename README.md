@@ -6,7 +6,7 @@ KissingDuck is an open-source Windows x64 VST3 that plays a user-drawn gain
 envelope from host-synced Repeat, external side-chain audio, MIDI, or the
 processed track's own input. Cubase 13 is the initial validation target.
 
-![KissingDuck editor](docs/screenshots/editor-ui.png)
+![KissingDuck editor with Bezier handles and curve presets](docs/screenshots/editor-ui-bezier-presets.png)
 
 > Version 0.1.0 is a development build. Back up production projects and read
 > the known limitations before using it in a session.
@@ -16,7 +16,8 @@ processed track's own input. Cubase 13 is the initial validation target.
 - mono/stereo main I/O plus a mono/stereo auxiliary `Sidechain` input
 - host-position Repeat and sample-offset MIDI Note On triggering
 - side-chain/input detection with threshold, hysteresis, and hold-off
-- gain-envelope nodes with add/move/delete, 1/16 snap, tension, undo, and redo
+- gain-envelope nodes with add/move/delete, 1/16 snap, per-segment quadratic Bezier handles, undo, and redo
+- four built-in curve presets selectable from thumbnails that draw their actual shapes
 - amount, musical length, smoothing, and a 0–100 ms Start Offset
 - live trigger-input, processed-output, threshold, and trigger-marker overlay
 - versioned envelope/parameter state persistence
@@ -40,12 +41,19 @@ routed. For MIDI mode, route Note On events from Cubase to the plug-in.
 
 - double-click empty space: add a node
 - drag a node: move it (1/16 snap; hold Shift to bypass snap)
-- mouse wheel: adjust the tension of the segment entering the selected node
+- drag a blue midpoint handle: adjust its Bezier segment horizontally and vertically
+- mouse wheel: make a small vertical adjustment to the selected segment handle
 - right-click or Delete/Backspace: remove an interior node
 - Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z): undo / redo
+- click a `PUMP`, `TIGHT`, `SWELL`, or `GATE` card: select its pictured curve
 
 Start Offset delays the envelope start. It is not lookahead; reported plug-in
 latency remains 0 samples. Negative/lookahead timing is not implemented.
+
+Every interval between nodes has one blue midpoint handle. Adding a node gives
+both adjacent intervals their own handles, so you can create smooth local
+curves rather than only adding straight-line breakpoints. Selecting a preset
+replaces the current complete curve.
 
 ## Diagnostic log
 
@@ -98,7 +106,7 @@ manual checks.
 
 - Windows x64 and VST3 only
 - no lookahead, trigger filter/audition, MIDI note range, or velocity scaling
-- no preset browser, multiband processing, trace, or group synchronization
+- no multiband processing, trace, or group synchronization
 - no code signing or installer
 - the state format may change during the 0.1.x development series
 

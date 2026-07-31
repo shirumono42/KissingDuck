@@ -11,6 +11,8 @@ endif()
 add_library(kissingduck_dsp STATIC
   src/dsp/Envelope.cpp
   src/dsp/Envelope.h
+  src/dsp/EnvelopePresets.cpp
+  src/dsp/EnvelopePresets.h
   src/dsp/TriggerDetector.cpp
   src/dsp/TriggerDetector.h
   src/dsp/Timing.cpp
@@ -59,6 +61,8 @@ iplug_add_plugin(${PROJECT_NAME}
     src/diagnostics/UserLog.h
     src/ui/EnvelopeControl.cpp
     src/ui/EnvelopeControl.h
+    src/ui/EnvelopePresetControl.cpp
+    src/ui/EnvelopePresetControl.h
     src/visualization/ScopeBuffer.h
     resources/font.rc
     resources/resource.h

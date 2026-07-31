@@ -63,6 +63,7 @@ private:
   static constexpr int kMaximumMidiTriggersPerBlock = 128;
   static constexpr int kStatusControlTag = 1000;
   static constexpr int kEnvelopeControlTag = 1001;
+  static constexpr int kEnvelopePresetControlTag = 1002;
 
   void syncEnvelopeFromUI() noexcept;
   void updateEnvelopeControlFromState();
@@ -77,7 +78,8 @@ private:
   std::atomic<unsigned int> mDroppedMidiTriggers {0};
   std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopePositions {};
   std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopeGains {};
-  std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopeTensions {};
+  std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopeHandlePositions {};
+  std::array<std::atomic<double>, kissingduck::dsp::kMaxEnvelopePoints> mEnvelopeHandleGains {};
   std::atomic<std::size_t> mEnvelopePointCount {0};
   std::atomic<bool> mSidechainConnected {false};
   std::atomic<double> mCurrentGain {1.0};
