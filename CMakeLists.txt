@@ -11,6 +11,8 @@ endif()
 add_library(kissingduck_dsp STATIC
   src/dsp/Envelope.cpp
   src/dsp/Envelope.h
+  src/dsp/EnvelopePresets.cpp
+  src/dsp/EnvelopePresets.h
   src/dsp/TriggerDetector.cpp
   src/dsp/TriggerDetector.h
   src/dsp/Timing.cpp

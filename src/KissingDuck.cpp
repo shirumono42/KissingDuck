@@ -13,6 +13,21 @@
 
 namespace diagnostics = kissingduck::diagnostics;
 
+namespace
+{
+double clamp01(double value) noexcept
+{
+  return std::clamp(value, 0.0, 1.0);
+}
+
+double legacyTensionHandleGain(double leftGain, double rightGain, double tension) noexcept
+{
+  const double shapedMidpoint = std::pow(0.5, std::exp2(-std::clamp(tension, -1.0, 1.0) * 4.0));
+  const double midpoint = leftGain + ((rightGain - leftGain) * shapedMidpoint);
+  return clamp01((2.0 * midpoint) - (0.5 * (leftGain + rightGain)));
+}
+}
+
 KissingDuck::KissingDuck(const InstanceInfo& info)
   : Plugin(info, MakeConfig(kNumParams, kNumPresets))
 {
@@ -28,7 +43,7 @@ KissingDuck::KissingDuck(const InstanceInfo& info)
   GetParam(kHoldOff)->InitDouble("Hold-off", 80.0, 0.0, 500.0, 1.0, "ms");
 
   constexpr std::array<kissingduck::dsp::EnvelopePoint, 3> defaultEnvelope {{
-    {0.0, 0.25, 0.0}, {0.18, 0.25, 0.0}, {1.0, 1.0, 0.35}
+    {0.0, 0.25, 0.0, 0.25}, {0.18, 0.25, 0.09, 0.25}, {1.0, 1.0, 0.59, 1.0}
   }};
   SetEnvelopePointsFromUI(defaultEnvelope.data(), defaultEnvelope.size());
 
@@ -117,7 +132,7 @@ void KissingDuck::OnUIOpen()
 bool KissingDuck::SerializeState(IByteChunk& chunk) const
 {
   constexpr std::uint32_t magic = 0x4B445331; // "KDS1"
-  constexpr std::uint32_t version = 2;
+  constexpr std::uint32_t version = 3;
   const auto count = static_cast<std::uint32_t>(
     mEnvelopePointCount.load(std::memory_order_acquire));
   if(count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
@@ -130,10 +145,12 @@ bool KissingDuck::SerializeState(IByteChunk& chunk) const
   {
     const double position = mEnvelopePositions[index].load(std::memory_order_relaxed);
     const double gain = mEnvelopeGains[index].load(std::memory_order_relaxed);
-    const double tension = mEnvelopeTensions[index].load(std::memory_order_relaxed);
+    const double handlePosition = mEnvelopeHandlePositions[index].load(std::memory_order_relaxed);
+    const double handleGain = mEnvelopeHandleGains[index].load(std::memory_order_relaxed);
     chunk.Put(&position);
     chunk.Put(&gain);
-    chunk.Put(&tension);
+    chunk.Put(&handlePosition);
+    chunk.Put(&handleGain);
   }
   return SerializeParams(chunk);
 }
@@ -141,7 +158,8 @@ bool KissingDuck::SerializeState(IByteChunk& chunk) const
 int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
 {
   constexpr std::uint32_t expectedMagic = 0x4B445331;
-  constexpr std::uint32_t supportedVersion = 2;
+  constexpr std::uint32_t legacyVersion = 2;
+  constexpr std::uint32_t currentVersion = 3;
   std::uint32_t magic = 0;
   std::uint32_t version = 0;
   std::uint32_t count = 0;
@@ -158,11 +176,13 @@ int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
   if(startPos < 0)
     return invalidState();
   startPos = chunk.Get(&count, startPos);
-  if(startPos < 0 || magic != expectedMagic || version != supportedVersion ||
+  if(startPos < 0 || magic != expectedMagic ||
+     (version != legacyVersion && version != currentVersion) ||
      count < 2 || count > kissingduck::dsp::kMaxEnvelopePoints)
     return invalidState();
 
   std::array<kissingduck::dsp::EnvelopePoint, kissingduck::dsp::kMaxEnvelopePoints> points {};
+  std::array<double, kissingduck::dsp::kMaxEnvelopePoints> legacyTensions {};
   for(std::uint32_t index = 0; index < count; ++index)
   {
     startPos = chunk.Get(&points[index].position, startPos);
@@ -171,9 +191,34 @@ int KissingDuck::UnserializeState(const IByteChunk& chunk, int startPos)
     startPos = chunk.Get(&points[index].gain, startPos);
     if(startPos < 0)
       return invalidState();
-    startPos = chunk.Get(&points[index].tension, startPos);
-    if(startPos < 0)
-      return invalidState();
+    if(version == legacyVersion)
+    {
+      startPos = chunk.Get(&legacyTensions[index], startPos);
+      if(startPos < 0)
+        return invalidState();
+    }
+    else
+    {
+      startPos = chunk.Get(&points[index].handlePosition, startPos);
+      if(startPos < 0)
+        return invalidState();
+      startPos = chunk.Get(&points[index].handleGain, startPos);
+      if(startPos < 0)
+        return invalidState();
+    }
+  }
+
+  if(version == legacyVersion)
+  {
+    points[0].handlePosition = points[0].position;
+    points[0].handleGain = points[0].gain;
+    for(std::uint32_t index = 1; index < count; ++index)
+    {
+      const auto& left = points[index - 1];
+      auto& right = points[index];
+      right.handlePosition = (left.position + right.position) * 0.5;
+      right.handleGain = legacyTensionHandleGain(left.gain, right.gain, legacyTensions[index]);
+    }
   }
 
   kissingduck::dsp::Envelope validationEnvelope;
@@ -257,7 +302,8 @@ void KissingDuck::updateEnvelopeControlFromState()
     points[index] = {
       mEnvelopePositions[index].load(std::memory_order_relaxed),
       mEnvelopeGains[index].load(std::memory_order_relaxed),
-      mEnvelopeTensions[index].load(std::memory_order_relaxed),
+      mEnvelopeHandlePositions[index].load(std::memory_order_relaxed),
+      mEnvelopeHandleGains[index].load(std::memory_order_relaxed),
     };
   }
 
@@ -277,7 +323,8 @@ void KissingDuck::SetEnvelopePointsFromUI(const kissingduck::dsp::EnvelopePoint*
   {
     mEnvelopePositions[index].store(points[index].position, std::memory_order_relaxed);
     mEnvelopeGains[index].store(points[index].gain, std::memory_order_relaxed);
-    mEnvelopeTensions[index].store(points[index].tension, std::memory_order_relaxed);
+    mEnvelopeHandlePositions[index].store(points[index].handlePosition, std::memory_order_relaxed);
+    mEnvelopeHandleGains[index].store(points[index].handleGain, std::memory_order_relaxed);
   }
   mEnvelopePointCount.store(count, std::memory_order_release);
 }
@@ -294,7 +341,8 @@ void KissingDuck::syncEnvelopeFromUI() noexcept
     points[index] = {
       mEnvelopePositions[index].load(std::memory_order_relaxed),
       mEnvelopeGains[index].load(std::memory_order_relaxed),
-      mEnvelopeTensions[index].load(std::memory_order_relaxed),
+      mEnvelopeHandlePositions[index].load(std::memory_order_relaxed),
+      mEnvelopeHandleGains[index].load(std::memory_order_relaxed),
     };
   }
   mEnvelope.setPoints(points.data(), count);

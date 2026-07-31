@@ -11,7 +11,10 @@ struct EnvelopePoint
 {
   double position = 0.0;
   double gain = 1.0;
-  double tension = 0.0;
+  // The control point for the quadratic Bezier segment that ends at this node.
+  // The first node has no incoming segment, so its handle is ignored.
+  double handlePosition = 0.0;
+  double handleGain = 1.0;
 };
 
 class Envelope

@@ -15,20 +15,40 @@ double clamp01(double value) noexcept
   return std::clamp(value, 0.0, 1.0);
 }
 
-double shapeSegment(double phase, double tension) noexcept
+double quadraticBezier(double start, double handle, double end, double t) noexcept
 {
-  const double clampedTension = std::clamp(tension, -1.0, 1.0);
-  const double exponent = std::exp2(-clampedTension * 4.0);
-  return std::pow(clamp01(phase), exponent);
+  const double inverse = 1.0 - t;
+  return (inverse * inverse * start) + (2.0 * inverse * t * handle) + (t * t * end);
+}
+
+double bezierParameterForPosition(double position, double start, double handle,
+                                  double end) noexcept
+{
+  const double a = start - (2.0 * handle) + end;
+  const double b = 2.0 * (handle - start);
+  const double c = start - position;
+  constexpr double epsilon = 1.0e-12;
+
+  if(std::abs(a) <= epsilon)
+    return clamp01((position - start) / std::max(epsilon, end - start));
+
+  const double discriminant = std::max(0.0, (b * b) - (4.0 * a * c));
+  const double root = std::sqrt(discriminant);
+  const double first = (-b + root) / (2.0 * a);
+  if(first >= -epsilon && first <= 1.0 + epsilon)
+    return clamp01(first);
+
+  const double second = (-b - root) / (2.0 * a);
+  return clamp01(second);
 }
 }
 
 Envelope::Envelope() noexcept
 {
   constexpr std::array<EnvelopePoint, 3> defaultPoints {{
-    {0.0, 0.25, 0.0},
-    {0.18, 0.25, 0.0},
-    {1.0, 1.0, 0.35},
+    {0.0, 0.25, 0.0, 0.25},
+    {0.18, 0.25, 0.09, 0.25},
+    {1.0, 1.0, 0.59, 1.0},
   }};
   const bool accepted = setPoints(defaultPoints.data(), defaultPoints.size());
   assert(accepted);
@@ -45,12 +65,19 @@ bool Envelope::setPoints(const EnvelopePoint* points, std::size_t count) noexcep
   {
     const auto& candidate = points[index];
     if(!std::isfinite(candidate.position) || !std::isfinite(candidate.gain)
-       || !std::isfinite(candidate.tension) || candidate.position < 0.0
-       || candidate.position > 1.0 || candidate.gain < 0.0 || candidate.gain > 1.0
-       || candidate.tension < -1.0 || candidate.tension > 1.0)
+       || !std::isfinite(candidate.handlePosition) || !std::isfinite(candidate.handleGain)
+       || candidate.position < 0.0 || candidate.position > 1.0
+       || candidate.gain < 0.0 || candidate.gain > 1.0
+       || candidate.handlePosition < 0.0 || candidate.handlePosition > 1.0
+       || candidate.handleGain < 0.0 || candidate.handleGain > 1.0)
       return false;
-    if(index > 0 && candidate.position <= points[index - 1].position)
-      return false;
+    if(index > 0)
+    {
+      const auto& left = points[index - 1];
+      if(candidate.position <= left.position || candidate.handlePosition < left.position
+         || candidate.handlePosition > candidate.position)
+        return false;
+    }
   }
 
   std::copy_n(points, count, mPoints.begin());
@@ -72,9 +99,9 @@ double Envelope::evaluate(double phase) const noexcept
     if(phase <= right.position)
     {
       const auto& left = mPoints[rightIndex - 1];
-      const double segmentPhase = (phase - left.position) / (right.position - left.position);
-      const double shaped = shapeSegment(segmentPhase, right.tension);
-      return left.gain + ((right.gain - left.gain) * shaped);
+      const double parameter = bezierParameterForPosition(
+        phase, left.position, right.handlePosition, right.position);
+      return quadraticBezier(left.gain, right.handleGain, right.gain, parameter);
     }
   }
   return mPoints[mSize - 1].gain;

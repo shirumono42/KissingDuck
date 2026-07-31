@@ -25,7 +25,8 @@ int main()
 
   constexpr double sampleRate = 1000.0;
   Envelope envelope;
-  const std::array<EnvelopePoint, 2> points {{{0.0, 0.0, 0.0}, {1.0, 1.0, 0.0}}};
+  const std::array<EnvelopePoint, 2> points {{{0.0, 0.0, 0.0, 0.0},
+                                                {1.0, 1.0, 0.5, 0.5}}};
   if(!envelope.setPoints(points.data(), points.size()))
     return EXIT_FAILURE;
 
